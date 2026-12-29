@@ -34,6 +34,7 @@ double Drop(int kind, double x, double z, double m3, uint32_t except = 0);      
 bool Takes(double (*take)(uintptr_t, const char*, double, double, double));
 bool Way(int (*way)(uintptr_t, const HandSpot*));
 bool Tray(double fx, double fz, int kind, double* x, double* z, double* m3);      // one in front of the player with room for this
+bool Knows(int kind);                                              // this can lie in one, on this map
 const Barrow* Over(double x, double z);                            // the one that stands there
 uint32_t Add(const double at[3], double yaw, const hand::Load& load);
 bool Remove(uint32_t id);

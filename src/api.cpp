@@ -16,7 +16,7 @@ static bool Refused(const std::string& why) {                      // true, and 
 }
 static bool Load(const HandLoad* load, hand::Load* out) {
     if (Refused(hand::Wrong(load, out))) return false;
-    return out->kind < 0 || land.number[out->kind] >= 0;
+    return out->kind < 0 || barrows::Knows(out->kind);
 }
 
 static int AddTool(const HandTool* tool) {

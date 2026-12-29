@@ -21,7 +21,9 @@ static void Held(HandHeld* h) {
     if (!h->work_pressed) return;
     const double dx = h->at.at[0] - h->me[0], dz = h->at.at[2] - h->me[2], l = std::hypot(dx, dz);
     if (l < .05) return;
-    const double poured = hands->Spill(h->site, "wet_concrete", h->me[0] + dx / l, h->me[2] + dz / l, .014);
+    double poured = 0;                                             // at arm's length first, then further off
+    for (double away = .8; away < 2.3 && poured <= 0; away += .4)
+        poured = hands->Spill(h->site, "wet_concrete", h->me[0] + dx / l * away, h->me[2] + dz / l * away, .014);
     ml->Toast(poured > 0 ? "Poured" : "Nothing here takes it");
 }
 

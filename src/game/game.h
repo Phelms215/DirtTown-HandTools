@@ -48,6 +48,7 @@ bool RemoveRock(uintptr_t site, size_t i);                         // let go of 
 int Carried(uintptr_t site);                                       // the one in the player's arms, or -1
 bool LiftThis(uintptr_t site, size_t i);                           // that one and no other, if it is in reach
 Grip& HeldBy(uintptr_t site);
+void HoldOn(uintptr_t site, bool on);                              // on: the piece just lifted stays in the hands when one walks off at once, or when something keeps it off them
 
 // ---- machines
 size_t Machines(uintptr_t site);

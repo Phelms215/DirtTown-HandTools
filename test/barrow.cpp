@@ -44,13 +44,74 @@ int main() {
     }
     {   // a wall ahead
         Around w; w.ground = Flat; w.things = { { 0, 3, 0, 2, .1 } }; Place p; CHECK(!Roll(p, { 0, 6, 0 }, w));
-        CHECK(p.z > 2.55 && p.z < 2.7 && !Hits(p, w.things) && Slips(p, { 0, 6, 0 }) && !Slips(p, { 0, p.z + .3, 0 }));
+        CHECK(p.z > 2.55 && p.z < 2.7 && !Hits(p, w.things) && Off(p, { 0, 6, 0 }) > 1 && Off(p, { 0, p.z + .3, 0 }) < 1);
         const double z = p.z; CHECK(Roll(p, { 0, z - 1, 0 }, w) && std::fabs(p.z - z + 1) < 1e-9);      // and back out
         CHECK(Roll(p, { 4, 1, 1.5707963 }, w));                    // and past it
         Place q; CHECK(!Roll(q, { 0, 50, 0 }, w) && q.z < 3);      // not even in one leap of 50 m
         Place s{ 0, 1, 1.2 };
         w.things = { { 1.0, 1.9, 0, .05, .05 } };
         CHECK(!Roll(s, { 0, 1, -.6 }, w) || !Hits(s, w.things));      // a post in the swing of its wheel
+    }
+    {   // it slides along a wall it is pushed against at a slant, and turns where it can only turn
+        Around w; w.ground = Flat; w.things = { { 0, 3, 0, 20, .1 } }; Place p{ 0, 2, 1.1 };
+        for (int i = 0; i < 200; i++) Roll(p, { p.x + .03, p.z + .015, 1.1 }, w);
+        CHECK(p.x > 5 && p.z < 2.9 && !Hits(p, w.things));
+        Place r{ 0, 2, 0 };                                        // turned right round against the wall: the hands lose it before it is far off
+        const Place start = r; bool lost = false;
+        for (int i = 0; i < 100 && !lost; i++) {
+            const double a = i * .06, me_z = 2 - GRIP_BACK - .3;
+            const Place want{ std::sin(a) * (GRIP_BACK + .3), me_z + std::cos(a) * (GRIP_BACK + .3), a };
+            w.things = { { 0, 3, 0, 20, .1 }, { 1.2, 1, 0, .1, 1 } };
+            lost = !Roll(r, want, w) && Off(r, want) > 2;
+        }
+        CHECK(lost && std::hypot(r.x - start.x, r.z - start.z) < 1.5);
+        w.things = { { 0, .5, 0, .3, .1 } }; Place t{ 0, 0, 0 };
+        CHECK(!Roll(t, { .1, .6, .3 }, w) && t.z < .2 && !Hits(t, w.things) && (t.yaw > .05 || t.x > .05));
+    }
+    CHECK(std::fabs(Toward(3, -3, .1) - 3.1) < 1e-9 && std::fabs(Toward(3.1, -3.1, .5) + 3.1) < 1e-9 && std::fabs(Toward(1, .2, .1) - .9) < 1e-9);
+    {   // taking hold beside a truck, with one's back to it: nothing slips while one turns round
+        const Place at{ 0, 0, 0 }, turned{ 0, 0, 2.5 }, near_{ .1, 0, .1 }, close{ 0, .7, 0 };
+        const auto hold = [&](Hold& h, const Place& hands, double walked, double secs) { bool l = false; for (int i = 0; i < secs * 60 && !l; i++) l = LetsGo(h, at, hands, walked, true, 1 / 60.); return l; };
+        Hold a; CHECK(!hold(a, turned, 0, .8) && !hold(a, near_, 0, 9) && a.least < 1);
+        Hold b; CHECK(hold(b, turned, 0, 1.2));                    // cannot get to them
+        Hold c; CHECK(hold(c, turned, .7, .1));                    // went off without it
+        Hold d; CHECK(!hold(d, close, 0, 20) && !hold(d, close, .8, 5) && hold(d, { 0, 1.2, 0 }, 1, 1));      // too near: kept, until one goes further on
+        Hold e; CHECK(!hold(e, near_, .8, 2) && hold(e, close, 1, .1));                                       // in full swing it slips sooner
+    }
+    for (const double turn : { 3.1, -2.4, 1.6, -1.3 }) {           // up against a wall. One turns round and walks off, and it comes along
+        Around w; w.ground = Flat; w.things = { { 0, .4, 0, 9, .15 } };
+        Place p; Hold h; Way way; double x = 0, z = -GRIP_BACK - .23, face = 0, gone = 0; bool lost = false, stopped = true, hit = false;
+        for (int i = 0; i < 300 && !lost; i++) {
+            face += std::clamp(turn - face, -.12, .12);
+            x += std::sin(face) * .05; z = std::min(z + std::cos(face) * .05, -GRIP_BACK); gone += .05;      // 3 m/s
+            Steer(way, p, x, z, face, stopped, w);
+            const Place want{ x + std::sin(way.aim) * (GRIP_BACK + .23), z + std::cos(way.aim) * (GRIP_BACK + .23), way.aim };
+            stopped = !Roll(p, want, w);
+            lost = LetsGo(h, p, want, gone, stopped, 1 / 60.);
+            hit |= Hits(p, w.things);
+        }
+        CHECK(!lost && !hit);
+        CHECK(!way.behind && std::fabs(std::remainder(p.yaw - turn, 6.2831853)) < .1);      // and is in front again
+    }
+    for (int seed = 0; seed < 60; seed++) {                        // among rocks: what stops its swing never takes it out of the hands of one who walks on clear ground
+        Around w; w.ground = Flat; w.things = { { 0, .4, 0, 9, .15 } };
+        const double turn = 3.1 - seed * .02;
+        Place p; Hold h; Way way; double x = 0, z = -GRIP_BACK - .23, face = 0, gone = 0; bool lost = false, stopped = true, hit = false;
+        for (int i = 0; i < 260 && !lost; i++) {
+            face += std::clamp(turn - face, -.12, .12);
+            if (w.things.size() == 1 && face >= turn - 1e-9) for (int n = 0; n < 14; n++) {      // on both sides of where they walk now
+                const double on = 2.6 + ((seed * 37 + n * 53) % 90) * .1, side = (n % 2 ? 1 : -1) * (1.05 + ((seed * 71 + n * 29) % 50) * .03);
+                w.things.push_back({ x + std::sin(turn) * on + std::cos(turn) * side, z + std::cos(turn) * on - std::sin(turn) * side, n * .7, .2, .2 });
+            }
+            x += std::sin(face) * .05; z = std::min(z + std::cos(face) * .05, -GRIP_BACK); gone += .05;
+            Steer(way, p, x, z, face, stopped, w);
+            const Place want{ x + std::sin(way.aim) * (GRIP_BACK + .23), z + std::cos(way.aim) * (GRIP_BACK + .23), way.aim };
+            stopped = !Roll(p, want, w);
+            lost = LetsGo(h, p, want, gone, stopped, 1 / 60.);
+            hit |= Hits(p, w.things);
+        }
+        CHECK(!hit);
+        CHECK(!lost);
     }
     {   // inside something already: pulled out every way, never kept
         for (int i = 0; i < 16; i++) {

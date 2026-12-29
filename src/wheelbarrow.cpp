@@ -13,7 +13,8 @@ constexpr double TRAY = .15;                                       // its tray's
 constexpr double TIP = .50, POURS = .09;                           // radians beyond how it is held, and m3 a second
 constexpr double KNOCK = .7;                                       // seconds between lumps
 constexpr double LUMP_M3 = 8. * .1213 * .1017 * .1683, LUMP_KG = 2300;      // the second for each m3
-constexpr unsigned GONE = 120, GRACE = 60;                         // ticks
+constexpr unsigned GONE = 120;                                     // ticks
+constexpr double HANDS_AHEAD = .23, HANDS_UP = .07, ARM = .45;                    // where the hands are, from the middle of the player
 
 static std::vector<Barrow> all;
 static uint32_t next_id = 1;
@@ -26,7 +27,9 @@ static double sets_after = 600;
 static struct {
     uint32_t id = 0;
     hand::Place at; double pitch = 0, axle_y = 0;                  // where it is
-    bool stopped = false; unsigned since = 0;
+    bool stopped = false;
+    hand::Hold hold; double from[2] = {};                          // where the player stood when they took it
+    hand::Way way; bool off = false;                               // off: they have walked off with it
     bool let_go = false;                                           // of the key that took the handles: only then does it tip
     float tipping = 0; double tipped = 0; float knock = 0; int failed = 0;
     hand::Around around; unsigned looked = 0;
@@ -58,8 +61,10 @@ bool Way(int (*way)(uintptr_t, const HandSpot*)) {
     ways.push_back(way);
     return true;
 }
+// Wet concrete always: where the map has none, other mods' forms still take it, and on the ground it goes to lumps
+bool Knows(int kind) { return kind >= 0 && (land.number[kind] >= 0 || kind == hand::WET_CONCRETE); }
 double Spill(int kind, double x, double z, double m3, uint32_t except) {
-    if (kind < 0 || !(m3 > 0) || !std::isfinite(m3)) return 0;
+    if (!Knows(kind) || !(m3 > 0) || !std::isfinite(m3)) return 0;
     double left = m3;
     for (Barrow& b : all) {
         if (b.id == except) continue;
@@ -202,6 +207,7 @@ static int AskWay(const hand::Rect& r) {
 
 // ---- pushing it
 static void PutDown() {
+    game::HoldOn(site, false);
     NoHandles();
     if (Barrow* b = Get(push.id)) {
         if (push.tipped > 0) { hand::Pour(b->load, b->load.kind, push.tipped); push.tipped = 0; }
@@ -212,17 +218,18 @@ static void PutDown() {
 static bool Behind(const Barrow& b) {                              // the player stands between its handles or behind them
     const double dx = me[0] - b.at.x, dz = me[2] - b.at.z, s = std::sin(b.yaw), c = std::cos(b.yaw);
     const double along = dx * s + dz * c, across = dx * c - dz * s;
-    return along < -.50 && along > -2.7 && std::fabs(across) < 1 && std::fabs(me[1] - b.at.y) < 1.4;
+    return along < -.50 && along > -2.7 && std::fabs(across) < .8 && std::fabs(me[1] - b.at.y) < 1.4;
 }
 static void Take(Barrow& b, int rock) {                            // rock: its loose piece, which goes. The player has the handles then
     if (rock < 0 || !game::RemoveRock(site, (size_t)rock)) return;
     const float toward = (float)b.yaw;
     if (!TakeUp(Size(HANDLES), (float)(8 + b.load.m3 * 250), &toward)) { Stand(b); return; }
     push = {};
-    push.id = b.id; push.at = Axle(b); push.since = ticks;
+    push.id = b.id; push.at = Axle(b); push.from[0] = me[0]; push.from[1] = me[2]; push.way.aim = b.yaw;
     push.axle_y = b.at.y - SIZE.y + hand::WHEEL;
     push.around.ground = Ground; push.around.say = AskWay;
     b.held = true;
+    game::HoldOn(site, true);
 }
 static void Lifted(int carried) {                                  // with the game's own key, whole. One takes a barrow by its handles
     Pose p;
@@ -259,6 +266,9 @@ static void Hands(const Pose& p, const hand::Frame& f) {           // on the han
         const double side = k ? -hand::GRIP_X : hand::GRIP_X, up = hand::GRIP_UP + hand::WHEEL;
         double d[3];
         for (int i = 0; i < 3; i++) d[i] = f.at[i] + f.x[i] * side + f.y[i] * up - f.z[i] * hand::GRIP_BACK - p.at[i];
+        // the game brings the piece to the hands and the hands to these: too far apart, and the one chases the other across the map
+        const double far_off = std::hypot(d[0], d[1], d[2]);
+        if (far_off > ARM) for (double& v : d) v *= ARM / far_off;
         for (int i = 0; i < 3; i++) g.hand[k][i] = (float)(d[0] * axis[i][0] + d[1] * axis[i][1] + d[2] * axis[i][2]);
         g.hand[k][3] = 0;
         g.palm[k][0] = g.palm[k][2] = g.palm[k][3] = 0; g.palm[k][1] = -1;
@@ -268,7 +278,7 @@ static void PourOut(Barrow& b, double fx, double fz) {
     const double d = std::min(b.load.m3, POURS / 60);
     const int kind = b.load.kind;
     b.load.m3 -= d; push.tipped += d;
-    if (push.tipped < .008 && b.load.m3 > 1e-9) return;
+    if (push.tipped < .008 && b.load.m3 > 1e-6) return;            // 1e-6 is empty everywhere
     const double out = Drop(kind, push.at.x + fx * .35, push.at.z + fz * .35, push.tipped, b.id);
     b.load.m3 += std::max(0., push.tipped - out);                  // what found no place stays in
     push.tipped = 0;
@@ -290,8 +300,14 @@ static void KnockOut(Barrow& b, double fx, double fz) {            // a lump at 
 }
 static void Push(const Pose& p, int carried) {
     Barrow* b = Get(push.id);
-    if (!b) { NoHandles(); push = {}; return; }
-    const hand::Reach want = hand::Follow({ p.at[0], p.at[1], p.at[2] }, me[0], me[2], Ground(me[0], me[2]), Ground);
+    if (!b) { game::HoldOn(site, false); NoHandles(); push = {}; return; }
+    // It follows the player, not the piece in their arms: that one gets caught on things. Who has not walked yet still turns round to it
+    const double walked = std::hypot(me[0] - push.from[0], me[2] - push.from[1]);
+    float facing = 0, yaw = 0, look = 0;
+    if (walked > .08) push.off = true;
+    if (push.off && game::Look(site, &facing, &yaw, &look)) hand::Steer(push.way, push.at, me[0], me[2], facing, push.stopped, push.around);
+    const double hx = std::sin(push.way.aim) * HANDS_AHEAD, hz = std::cos(push.way.aim) * HANDS_AHEAD;
+    const hand::Reach want = hand::Follow({ me[0] + hx, me[1] + HANDS_UP, me[2] + hz }, me[0], me[2], Ground(me[0], me[2]), Ground);
     if (want.ok) {
         if (push.looked == 0 || ticks - push.looked >= 6) LookAround(push.at, carried);
         const hand::Place was = push.at;
@@ -303,8 +319,9 @@ static void Push(const Pose& p, int carried) {
         b->roll += ((push.at.x - was.x) * fx + (push.at.z - was.z) * fz) / hand::WHEEL;
         b->yaw = push.at.yaw;
         b->at = { push.at.x - fx * MIDDLE, push.axle_y - hand::WHEEL + SIZE.y, push.at.z - fz * MIDDLE };
-        if (push.stopped && ticks - push.since > GRACE && hand::Slips(push.at, want.place)) {
-            ml->Toast("The wheelbarrow is up against something. The handles slipped out of your hands");
+        if (hand::LetsGo(push.hold, push.at, want.place, walked, push.stopped, 1 / 60.)) {
+            ml->Toast(push.hold.least <= 1 || push.hold.walks > 0 ? "The wheelbarrow is up against something. The handles slipped out of your hands"
+                                    : "You cannot get to the handles from here. Something is in the way");
             PutDown();
             return;
         }
@@ -317,7 +334,15 @@ static void Push(const Pose& p, int carried) {
     const double shake = b->load.set && tip && push.tipping > .55f ? .06 * std::sin(push.knock / KNOCK * 6.283) : 0;
     push.pitch += push.tipping * TIP + shake;
     Hands(p, hand::Body(push.at, push.axle_y, push.pitch));
-    if (tip && push.tipping > .55f) { if (b->load.set) KnockOut(*b, fx, fz); else PourOut(*b, fx, fz); }
+    bool lumps = false;                                            // wet, and nothing here takes it as it is
+    if (tip && push.tipping > .55f && !b->load.set && land.number[b->load.kind] < 0) {
+        const double took = Spill(b->load.kind, push.at.x + fx * .35, push.at.z + fz * .35, std::min(b->load.m3, POURS / 60), b->id);
+        b->load.m3 -= took; lumps = took <= 0;
+        if (b->load.m3 < 1e-6) hand::Empty(b->load);
+    }
+    if (tip && push.tipping > .55f && b->load.kind >= 0 && (b->load.set || lumps || land.number[b->load.kind] >= 0)) {
+        if (b->load.set || lumps) KnockOut(*b, fx, fz); else PourOut(*b, fx, fz);
+    }
 
     const std::string says = push.stopped ? "Something is in the way" : hand::Says(b->load);
     const char* work = !full ? nullptr : b->load.set ? "Hold to tip it up and knock the concrete out" : "Hold to tip it out";
@@ -338,15 +363,16 @@ void Open(const std::vector<hand::Kept>& kept) {
     nothing = Model("nothing.mesh"); hard = Model("load_concrete.mesh");
     for (int i = 0; i < hand::KIND_COUNT; i++) {
         const std::string file = std::string("load_") + hand::KINDS[i].name + ".mesh";
-        fill[i] = land.number[i] < 0 ? -1 : Model(file.c_str());
+        fill[i] = Knows(i) ? Model(file.c_str()) : -1;
     }
     for (const hand::Kept& k : kept) {
         Barrow& b = New(Of(k.at), k.yaw);
         b.load = k.load; b.held = k.held;
-        if (b.load.kind >= 0 && land.number[b.load.kind] < 0) hand::Empty(b.load);      // this map does not have it, so it could never be put down
+        if (b.load.kind >= 0 && !Knows(b.load.kind)) hand::Empty(b.load);      // this map does not have it, so it could never be put down
     }
 }
 void Start() {
+    game::HoldOn(site, false);
     // The game saves the handles as well, when they were in the player's hands. The barrow they belong to stands there again
     std::vector<Pose> handles;
     for (size_t i = 0; i < game::Rocks(site); i++)

@@ -29,6 +29,8 @@ struct GameBuild {
 
     // loose pieces: the game's own rocks, with a shape of ours
     uint32_t rocks, rock_items, physics, carried, density, grip;
+    uint32_t squat;                                               // a byte: 1 while the figure bends down for a piece. It loses it when that is cut short
+    uint32_t hold;                                                // how far off the hands a carried piece may get, in metres, before it is let go
     Routine rock_make, rock_remove, rock_drop, body_at, lift_choose, lift;
     Call prompt; Routine prompt_fn;                               // writes "F  pick up the rock"
 
@@ -58,6 +60,7 @@ inline const GameBuild kBuilds[] = {
       { 0x914620, "4157415641554154555756534883ec48" },
 
       0x11B30, 0x16FE0, 0x4A40, 0x1130C, 0x5C58, 0x11310,
+      0x11391, 0x13980,
       { 0xD8CD40, "4157415641554154555756534881ec78" },
       { 0x126E500, "5756534883ec20488d1cd24889d7488b" },
       { 0xE11BA0, "4154555756534881ecc00000008bb90c" },

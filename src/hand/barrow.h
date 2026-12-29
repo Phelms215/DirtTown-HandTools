@@ -29,9 +29,18 @@ struct Around {
     std::function<int(const Rect&)> say;                           // other mods: one of the three above
     std::function<double(double, double)> ground;                  // not a number off the map
 };
-// Rolls it as far towards `to` as there is room. false: something is in the way. It can always be pulled out of what it is in already.
+// Rolls it as far towards `to` as there is room. false: something is in the way, and it only slid along that. It can always be pulled out of what it is in already
 bool Roll(Place& at, const Place& to, const Around& around);
-bool Slips(const Place& at, const Place& hands);                   // the hands are too far off to hold on
+double Toward(double yaw, double to, double most);                 // turned that way by no more than that
+// Which way it points from the player on: where they face. But one who turns away while something stops it draws it along behind them, until
+// there is room to swing it round to the front
+struct Way { double aim = 0; bool behind = false; double x = 0, z = 0; };
+void Steer(Way& way, const Place& at, double me_x, double me_z, double facing, bool stopped, const Around& around);      // each tick
+double Off(const Place& at, const Place& hands);                   // how far the hands are off its handles: from 1 on they do not hold on
+// Whoever stands still keeps hold: they may stand too near, or still have to turn round to the handles. Whoever walks must not get
+// further off than they were
+struct Hold { double held = 0, walks = 0, least = 1e9; };          // seconds since taking hold, seconds since walking off, and the least it was off
+bool LetsGo(Hold& hold, const Place& at, const Place& hands, double walked, bool stopped, double seconds);      // each tick. walked: metres since taking hold
 
 // ---- how it hangs in the hands
 struct Point { double x = 0, y = 0, z = 0; };

@@ -8,6 +8,11 @@ constexpr double EMPTY = 1e-6;
 constexpr double STEP = .17, AHEAD = .25;                          // the wheel gets up no rise higher than this over so short a way
 constexpr double INSIDE = .05;                                     // deeper than that in something it was put there: then that thing stops nothing
 constexpr double SLIP = .45, TWIST = .60;                          // m and radians between the hands and the handles
+constexpr double STAYS = .5;                                       // m: one who went no further than that stands still
+constexpr double TURNS = 1, GRACE = 1.5;                           // s: to turn round to the handles, and to get going with it
+constexpr double REACH = 2.4;                                      // times off: about a metre. Further than that no arm goes
+constexpr double AWAY = .5, CLEAR = .4, SWING = .09;               // radians, m, and radians a tick
+constexpr double REACHES = GRIP_BACK + .23;                        // from the middle of the player to its axle
 constexpr double PI = 3.14159265358979;
 
 // ---- what lies in it
@@ -82,18 +87,62 @@ bool Roll(Place& at, const Place& to, const Around& around) {
     const double dx = to.x - from.x, dz = to.z - from.z, turn = Turned(to.yaw - from.yaw);
     const double way = std::max(std::hypot(dx, dz), std::fabs(turn) * GRIP_BACK);
     const int n = std::clamp((int)std::ceil(way / .05), 1, 80);    // in small steps, so that it does not jump over anything
+    bool free = true;
     for (int i = 1; i <= n; i++) {
-        const double s = (double)i / n;
-        const Place next{ from.x + dx * s, from.z + dz * s, from.yaw + turn * s };
-        if (!Room(at, next, around)) return false;
-        at = next;
+        const double s = (double)i / n, x = from.x + dx * s, z = from.z + dz * s, yaw = from.yaw + turn * s;
+        if (free && Room(at, { x, z, yaw }, around)) { at = { x, z, yaw }; continue; }
+        free = false;                                              // it slides along what it touches: some part of the step may still do
+        const double sx = dx / n, sz = dz / n, st = turn / n;
+        const Place part[] = { { at.x + sx, at.z + sz, at.yaw }, { at.x + sx, at.z, at.yaw + st }, { at.x, at.z + sz, at.yaw + st },
+                               { at.x, at.z, at.yaw + st }, { at.x + sx, at.z, at.yaw }, { at.x, at.z + sz, at.yaw } };
+        const Place* found = nullptr;
+        const auto off = [&](const Place& p) { return std::hypot(p.x - to.x, p.z - to.z) + std::fabs(Turned(p.yaw - to.yaw)) * GRIP_BACK; };
+        for (const Place& p : part)
+            if (off(p) < off(found ? *found : at) - 1e-9 && Room(at, p, around)) found = &p;
+        if (!found) return false;
+        at = *found;
+    }
+    return free;
+}
+double Toward(double yaw, double to, double most) { return Turned(yaw + std::clamp(Turned(to - yaw), -most, most)); }
+static Place Ahead(double x, double z, double aim) { return { x + std::sin(aim) * REACHES, z + std::cos(aim) * REACHES, aim }; }
+static bool Swings(double x, double z, double aim, double facing, const Around& a) {      // all the way round, for one who stands and for one who walks on
+    for (const double walks : { 0., .05 }) {
+        double px = x, pz = z, to = aim;
+        Place at = Ahead(px, pz, to);
+        while (std::fabs(Turned(facing - to)) > 1e-6) {
+            to = Toward(to, facing, SWING); px += std::sin(facing) * walks; pz += std::cos(facing) * walks;
+            const Place next = Ahead(px, pz, to);
+            if (!Room(at, next, a)) return false;
+            at = next;
+        }
     }
     return true;
 }
-bool Slips(const Place& at, const Place& hands) {
+void Steer(Way& w, const Place& at, double me_x, double me_z, double facing, bool stopped, const Around& around) {
+    const double away = std::fabs(Turned(facing - at.yaw)), trail = std::atan2(at.x - me_x, at.z - me_z);
+    if (stopped && away > AWAY) { w.behind = true; w.x = at.x; w.z = at.z; w.aim = trail; return; }
+    if (w.behind && away < AWAY) w.behind = false;
+    if (w.behind && std::hypot(at.x - w.x, at.z - w.z) > CLEAR) {
+        w.behind = !Swings(me_x, me_z, trail, facing, around);
+        w.x = at.x; w.z = at.z;                                    // if not here, then a little further on
+    }
+    w.aim = Toward(w.aim, w.behind ? trail : facing, SWING);
+}
+double Off(const Place& at, const Place& hands) {
     const auto x = [](const Place& p) { return p.x - std::sin(p.yaw) * GRIP_BACK; };
     const auto z = [](const Place& p) { return p.z - std::cos(p.yaw) * GRIP_BACK; };
-    return std::hypot(x(at) - x(hands), z(at) - z(hands)) > SLIP || std::fabs(Turned(at.yaw - hands.yaw)) > TWIST;
+    return std::max(std::hypot(x(at) - x(hands), z(at) - z(hands)) / SLIP, std::fabs(Turned(at.yaw - hands.yaw)) / TWIST);
+}
+bool LetsGo(Hold& hold, const Place& at, const Place& hands, double walked, bool stopped, double seconds) {
+    const double off = Off(at, hands);
+    hold.least = std::min(hold.least, off);
+    hold.held += seconds;
+    if (hold.walks > 0 || walked > STAYS) hold.walks += seconds;
+    if (!stopped) return false;
+    if (hold.least > REACH) return hold.walks > 0 || hold.held > TURNS;
+    if (hold.walks <= 0) return false;
+    return off > std::max(1., hold.least) + (hold.walks < GRACE ? 1 : 0);
 }
 
 // ---- in the hands

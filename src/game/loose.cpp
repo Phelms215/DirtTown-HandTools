@@ -39,6 +39,15 @@ int Carried(uintptr_t site) {
     return -1;
 }
 Grip& HeldBy(uintptr_t site) { return At<Grip>(site + B->grip); }
+void HoldOn(uintptr_t site, bool on) {
+    constexpr float FAR_OFF = 1.5;
+    static float was = 0;
+    if (!B || !site) return;
+    float& hold = At<float>(site + B->hold);
+    if (on && At<uint8_t>(site + B->squat) == 1) At<uint8_t>(site + B->squat) = 0;
+    if (on && hold > .01f && hold < FAR_OFF) { was = hold; hold = FAR_OFF; }
+    else if (!on && was > 0 && hold == FAR_OFF) hold = was;
+}
 
 // ---- making one
 // What it is made of only sets how it slides and sounds. Its weight is made up for below

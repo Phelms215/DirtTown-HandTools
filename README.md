@@ -22,15 +22,17 @@ the bottom of the screen says what the keys do.
 |---|---|
 | **Shovel** | Look at the ground in front of you. `E` digs, `E` again throws it where you look: on the ground, or into a wheelbarrow in front of you |
 | | With nothing on it, hold `R` to smooth the ground |
-| **Wheelbarrow** | Stand behind it with empty hands. `E` takes the handles, then walk. Hold `E` to tip it out. Put it down like anything else you carry |
+| **Wheelbarrow** | Stand behind it with empty hands. `E` takes the handles, and so does the key you pick things up with. Then walk. Hold `E` to tip it out. Put it down like anything else you carry |
 
 A shovel takes dirt, sand, gravel, clay, snow and ore. It does not get into rock or asphalt.
 
 The wheelbarrow holds 0.12 cubic metres of one material at a time. It stops at loose rocks and pieces, at machines, and at a step in the ground too
-high for its wheel. If you walk on, the handles slip out of your hands and it stays standing there. Trees do not stop it yet.
+high for its wheel, and slides along what it touches. Turn round and walk off, and you draw it out behind you until there is room to swing it to the
+front again. If you walk on into what is in the way, the handles slip out of your hands and it stays standing there. Trees do not stop it: it goes
+through them.
 
 **Wet concrete** comes from other mods that pour it; the shovel does not pick it up. It can stay in the wheelbarrow for ten minutes. You are told when it gets stiff. Once it has set it does not pour any more: tip the
-wheelbarrow up and hold it there, and the concrete comes out in lumps you can carry off.
+wheelbarrow up and hold it there, and the concrete comes out in lumps you can carry off. Fresh concrete tipped on bare ground comes out in lumps too.
 
 ## Settings
 In `mod_configs\hand_tools.ini` in the game's folder. The game picks up a change within a second.

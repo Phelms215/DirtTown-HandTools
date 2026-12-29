@@ -28,7 +28,7 @@ Call everything from the game's main thread: your tick, or one of the callbacks.
 a `site` returns 0. If one of your callbacks crashes it is not called again until the game is started again, and the log says so.
 
 Materials go by the game's own names. A wheelbarrow takes `dirt`, `sand`, `gravel`, `clay`, `snow`, `duff`, `topsoil`, `moraine`, `quartz_gravel`,
-`rusty_ore`, `rusty_ore_2`, `blue_ore_2`, `asphalt` and `wet_concrete`, when the map has them.
+`rusty_ore`, `rusty_ore_2`, `blue_ore_2` and `asphalt` when the map has them, and `wet_concrete` on every map.
 
 ## A tool of your own
 To the game a tool is a loose piece like a rock: one picks it up, puts it down, lays it on a truck, and it is saved with the map. Its **size** is
