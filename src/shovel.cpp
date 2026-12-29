@@ -10,7 +10,11 @@
 using namespace host;
 namespace shovel {
 constexpr double BLADE = .02;                                      // m3 on it
-constexpr float LIES = .62f, CARRIES = .30f;                       // how far it is turned down: at ease, and with something on it
+constexpr float LIES = .62f, CARRIES = .38f;                       // how far it is turned down: at ease, and with something on it
+constexpr float ACROSS = .25f;                                     // and to the side: the back hand is at the right hip
+// The left hand is on the shaft and the right one at its end. The game keeps the whole of a piece clear of the chest and brings the middle
+// between the hands to where hands are, so hands further along would leave the shovel out of reach. For the same reason it is drawn NEARER
+constexpr float NEARER = .13f, FRONT = -.31f - NEARER, BACK = -.67f - NEARER;
 
 enum Stroke { REST, INTO, THROW };
 static struct {
@@ -23,8 +27,8 @@ static struct {
 static int body = -1, ring = -1, heap[hand::KIND_COUNT];
 
 static void Aim(double fx, double fz, float look) {
-    const double most = spade.m3 > 0 ? 2.4 : 1.35;
-    const double away = std::clamp(1.5 / std::tan(std::clamp(-(double)look, .3, 1.3)), .95, most);
+    const double most = spade.m3 > 0 ? 2.4 : 1.15;
+    const double away = std::clamp(1.5 / std::tan(std::clamp(-(double)look, .3, 1.3)), .9, most);
     spade.x = me[0] + fx * away; spade.z = me[2] + fz * away;
     const double g = Ground(spade.x, spade.z);
     spade.over = barrows::Over(spade.x, spade.z) != nullptr;                // a wheelbarrow stands there
@@ -51,7 +55,7 @@ static float DigInto(float* slide) {
     }
     if (spade.t > .8f) spade.stroke = REST;
     *slide = down ? .16f : 0;
-    return down ? 1.18f : .35f;
+    return down ? .94f : .38f;
 }
 static float ThrowIt(float* slide) {
     spade.t += 1 / 60.f;
@@ -86,6 +90,10 @@ static float Empty(float* slide) {
     return .95f;
 }
 
+static void Turn(float* q, float pitch) {                          // down, then to the side
+    const float sp = std::sin(pitch / 2), cp = std::cos(pitch / 2), sy = std::sin(ACROSS / 2), cy = std::cos(ACROSS / 2);
+    q[0] = cy * sp; q[1] = sy * cp; q[2] = -sy * sp; q[3] = cy * cp;
+}
 static void Held(HandHeld* h) {
     double fx = h->at.at[0] - me[0], fz = h->at.at[2] - me[2];
     const double l = std::max(.05, std::hypot(fx, fz));
@@ -99,15 +107,15 @@ static void Held(HandHeld* h) {
     const float rate = spade.stroke == REST ? .10f : .16f;
     spade.pitch += (want - spade.pitch) * rate;
     spade.slide += (slide - spade.slide) * rate;
-    h->grip->turn[0] = std::sin(spade.pitch / 2);
-    h->grip->turn[3] = std::cos(spade.pitch / 2);
+    Turn(h->grip->turn, spade.pitch);
+    h->grip->hand[1][2] = BACK + spade.slide;                      // the back hand pushes, the shaft runs through the front one
 }
 static void LetGo(uintptr_t) { Unload(true); spade = {}; }
 
 static void Draw(uintptr_t s, const HandPose* at, int held) {
     Pose p;
     memcpy(&p, at, sizeof p);
-    const double up = held ? 0 : -.03, ahead = held ? .36 + spade.slide : 0;
+    const double up = held ? 0 : -.03, ahead = held ? spade.slide - NEARER : 0;
     for (int i = 0; i < 3; i++) p.at[i] += p.y[i] * up + p.z[i] * ahead;
     p.at[3] = p.at[2];
     game::Draw(s, body, p);
@@ -125,7 +133,8 @@ void Join() {
     HandTool t{};
     t.id = "hand_tools.shovel"; t.word = "tool"; t.item = "hand_tools_shovel";
     t.half = { .1117f, .0517f, .7093f }; t.kg = 3;
-    t.grip = { { std::sin(LIES / 2), 0, 0, std::cos(LIES / 2) }, { { 0, 0, .20f, 0 }, { 0, .01f, -.24f, 0 } }, { { 0, -1, 0, 0 }, { 0, -1, 0, 0 } } };
+    t.grip = { {}, { { .02f, -.01f, FRONT, 0 }, { 0, .01f, BACK, 0 } }, { { -.7f, .7f, 0, 0 }, { 0, -1, 0, 0 } } };
+    Turn(t.grip.turn, LIES);
     t.held = Held; t.let_go = LetGo; t.draw = Draw;
     std::string why;
     if (!tools::Add(&t, &why)) ml->Log(MOD, "%s", why.c_str());

@@ -39,6 +39,16 @@ int Carried(uintptr_t site) {
     return -1;
 }
 Grip& HeldBy(uintptr_t site) { return At<Grip>(site + B->grip); }
+// The game has a list of the carried piece's corners for the arms alone, and keeps the palms off the box they make. It makes a new one
+// each time something is lifted.
+void HandsOnIt(uintptr_t site) {
+    if (!B || !site) return;
+    const uintptr_t list = B->grip + sizeof(Grip);
+    float* c = At<float*>(site + list);
+    const uint64_t n = At<uint64_t>(site + list + 8);
+    if (!c || n > 256) return;
+    for (uint64_t i = 0; i < n; i++, c += 4) for (int k = 0; k < 2; k++) c[k] = std::fmin(std::fmax(c[k], -.01f), .01f);
+}
 void HoldOn(uintptr_t site, bool on) {
     constexpr float FAR_OFF = 1.5;
     static float was = 0;

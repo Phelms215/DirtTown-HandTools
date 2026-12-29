@@ -62,6 +62,7 @@ void Tick(int carried) {
     if (!now) return;
     game::Grip& grip = game::HeldBy(site);
     memcpy(&grip, &now->t.grip, sizeof grip);
+    game::HandsOnIt(site);
     if (!now->t.held || now->off) return;
     float heading, yaw, look = 0;
     game::Look(site, &heading, &yaw, &look);

@@ -43,9 +43,13 @@ centimetre. The model can have any size.
 | `held` | each tick while the player holds it. Look at `work_pressed`, `work_held` and `smooth_held`, so every tool works with the same keys. Change `grip` to move the tool: that is how the shovel digs |
 | `let_go` | it was put down |
 | `draw` | draw it yourself, with `Draw`. Leave it null and your model is drawn |
-| `item` | the id of a store item. When one is delivered and lies still, the tool lies there in its place |
+| `item` | the id of a game item, which the player finds at the station under Attachments. When one is delivered and lies still, the tool lies there in its place |
 
-A store item is an official mod of the game, in `official/<id>/` in a mod folder of its own: the loader does not start the `.dll` of a folder that has `official` in it. One zip can hold both folders. `mod/` here has none by hand: `tools/models.py` writes it.
+Such an item is an official mod of the game, in `official/<id>/` in a mod folder of its own: the loader does not start the `.dll` of a folder that has `official` in it. One zip can hold both folders. `mod/` here has none by hand: `tools/models.py` writes it.
+
+How it sits in the hands is up to two things the game does. It brings the middle between the two `hand` points to where the player's hands are, and
+it keeps the whole of the tool's size clear of the chest. So for a long tool put the hands near its back end: further along it is pushed out ahead,
+and the arms do not reach. `src/shovel.cpp` holds a shovel that way.
 
 `Card` shows the card at the bottom. Call it each tick you want it.
 

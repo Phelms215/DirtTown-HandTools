@@ -44,7 +44,7 @@ typedef struct HandHeld {
 typedef struct HandTool {
     const char* id;      // your own, such as "mymod.broom"
     const char* word;    // four letters for the game's prompt: "Pick up the tool"
-    const char* item;    // the game item the player buys, or null. One that is delivered turns into the tool where it comes to rest
+    const char* item;    // the game item the player orders at the station, or null. One that is delivered turns into the tool where it comes to rest
     const char* model;   // the whole path of a .mesh file, its middle where the tool's middle is. Null when you draw it yourself
     HandHalf half;       // its size to the game, which tells your tool from every other. No two may have the same. See docs/sdk.md for what works
     float kg;

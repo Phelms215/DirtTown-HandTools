@@ -19,9 +19,9 @@ rm -rf build; mkdir -p build/hand_tools build/hand_tools_example
 cp "$W/hand_tools.dll" mod/mod.toml build/hand_tools/; mkdir build/hand_tools/hand_tools_licenses; cp LICENSE THIRD_PARTY.md build/hand_tools/hand_tools_licenses/
 cp "$W/hand_tools_example.dll" sdk/example/mod.toml build/hand_tools_example/
 python3 tools/models.py build/hand_tools build/hand_tools_example
-# The loader takes a folder with "official" in it for store items alone and leaves its .dll out, so the items have a folder of their own
+# The loader takes a folder with "official" in it for items alone and leaves its .dll out, so the items have a folder of their own
 mkdir -p build/hand_tools_items; mv build/hand_tools/official build/hand_tools_items/
-sed -e 's/^name = .*/name = "Hand Tools, store items"/' -e 's/^description = .*/description = "The shovel and the wheelbarrow in the store. Belongs to Hand Tools."/' -e '/^events/,$d' mod/mod.toml > build/hand_tools_items/mod.toml
+sed -e 's/^name = .*/name = "Hand Tools, station items"/' -e 's/^description = .*/description = "The shovel and the wheelbarrow at the station. Belongs to Hand Tools."/' -e '/^events/,$d' mod/mod.toml > build/hand_tools_items/mod.toml
 rm -rf "$W"; echo "built build/hand_tools"
 if [ "$1" = zip ]; then      # the download: build/HandTools-<version>.zip
   python3 - <<'P'
