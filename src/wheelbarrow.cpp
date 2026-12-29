@@ -8,8 +8,8 @@
 using namespace host;
 using hand::Point;
 namespace barrows {
-constexpr double MIDDLE = .80;                                     // its loose piece's middle, behind the axle
-constexpr double TRAY = .31;                                       // its tray's, ahead of the piece's
+constexpr double MIDDLE = .64;                                     // its loose piece's middle, behind the axle. The ends of the handles stick out of it: one stands there
+constexpr double TRAY = .15;                                       // its tray's, ahead of the piece's
 constexpr double TIP = .50, POURS = .09;                           // radians beyond how it is held, and m3 a second
 constexpr double KNOCK = .7;                                       // seconds between lumps
 constexpr double LUMP_M3 = 8. * .1213 * .1017 * .1683, LUMP_KG = 2300;      // the second for each m3
@@ -87,26 +87,33 @@ bool Tray(double fx, double fz, int kind, double* x, double* z, double* m3) {
     for (const Barrow& b : all) {
         const double tx = b.at.x + std::sin(b.yaw) * TRAY, tz = b.at.z + std::cos(b.yaw) * TRAY;
         const bool fits = b.load.m3 < 1e-6 || (b.load.kind == kind && !b.load.set && b.load.m3 < hand::HOLDS - .002);
-        if (b.held || !fits || std::hypot(tx - me[0], tz - me[2]) > 2.1 || (tx - me[0]) * fx + (tz - me[2]) * fz < .2) continue;
+        if (b.held || !fits || std::hypot(tx - me[0], tz - me[2]) > 2.6 || (tx - me[0]) * fx + (tz - me[2]) * fz < .2) continue;
         *x = tx; *z = tz; *m3 = b.load.m3;
         found = true;
     }
     return found;
 }
 
+const Barrow* Over(double x, double z) {
+    for (const Barrow& b : all) {
+        const double dx = x - b.at.x, dz = z - b.at.z, s = std::sin(b.yaw), c = std::cos(b.yaw);
+        if (!b.held && std::fabs(dx * c - dz * s) < SIZE.x && std::fabs(dx * s + dz * c) < SIZE.z) return &b;
+    }
+    return nullptr;
+}
+
 // ---- standing about
 static void See() {                                                // which loose piece is which barrow
-    for (size_t i = 0; i < game::Rocks(site); i++) {
-        Pose p;
-        if (!game::IsPiece(site, i, Size(SIZE)) || !game::RockAt(site, i, &p)) continue;
-        Barrow* nearest = nullptr;
-        double best = 1.5;
-        for (Barrow& b : all) {
-            const double d = std::hypot(b.at.x - p.at[0], b.at.z - p.at[2]);
-            if (!b.held && b.seen != ticks && d < best) { best = d; nearest = &b; }
-        }
-        Barrow& b = nearest ? *nearest : New(Of(p.at), 0);
-        b.at = Of(p.at); b.yaw = std::atan2(p.z[0], p.z[2]); b.seen = ticks;
+    std::vector<Pose> pieces;
+    std::vector<Point> there, known;
+    std::vector<size_t> which;                                     // of all: those that stand about
+    for (size_t i = 0; i < game::Rocks(site); i++)
+        if (Pose p; game::IsPiece(site, i, Size(SIZE)) && game::RockAt(site, i, &p)) { pieces.push_back(p); there.push_back(Of(p.at)); }
+    for (size_t i = 0; i < all.size(); i++) if (!all[i].held) { known.push_back(all[i].at); which.push_back(i); }
+    const std::vector<int> found = hand::Match(there, known, 1.5);
+    for (size_t i = 0; i < pieces.size(); i++) {
+        Barrow& b = found[i] >= 0 ? all[which[found[i]]] : New(there[i], 0);
+        b.at = there[i]; b.yaw = std::atan2(pieces[i].z[0], pieces[i].z[2]); b.seen = ticks;
     }
     std::erase_if(all, [](const Barrow& b) { return !b.held && ticks - b.seen > GONE && (ticks - b.seen) < 0x80000000u; });
 }
@@ -202,24 +209,43 @@ static void PutDown() {
     }
     push = {};
 }
-static bool TakeHold() {                                           // standing between or behind its handles, with empty hands
+static bool Behind(const Barrow& b) {                              // the player stands between its handles or behind them
+    const double dx = me[0] - b.at.x, dz = me[2] - b.at.z, s = std::sin(b.yaw), c = std::cos(b.yaw);
+    const double along = dx * s + dz * c, across = dx * c - dz * s;
+    return along < -.50 && along > -2.7 && std::fabs(across) < 1 && std::fabs(me[1] - b.at.y) < 1.4;
+}
+static void Take(Barrow& b, int rock) {                            // rock: its loose piece, which goes. The player has the handles then
+    if (rock < 0 || !game::RemoveRock(site, (size_t)rock)) return;
+    const float toward = (float)b.yaw;
+    if (!TakeUp(Size(HANDLES), (float)(8 + b.load.m3 * 250), &toward)) { Stand(b); return; }
+    push = {};
+    push.id = b.id; push.at = Axle(b); push.since = ticks;
+    push.axle_y = b.at.y - SIZE.y + hand::WHEEL;
+    push.around.ground = Ground; push.around.say = AskWay;
+    b.held = true;
+}
+static void Lifted(int carried) {                                  // with the game's own key, whole. One takes a barrow by its handles
+    Pose p;
+    if (!game::RockAt(site, (size_t)carried, &p)) return;
+    Barrow* b = nullptr;
+    double best = 1.5;
+    for (Barrow& k : all) {
+        const double d = std::hypot(k.at.x - p.at[0], k.at.z - p.at[2]);
+        if (!k.held && d < best) { best = d; b = &k; }
+    }
+    if (!b) return;
+    if (Behind(*b)) { Take(*b, carried); return; }
+    if (!game::RemoveRock(site, (size_t)carried)) return;
+    Stand(*b);
+    ml->Toast("Go round to the handles to take it");
+}
+static bool TakeHold() {                                           // with empty hands
     for (Barrow& b : all) {
-        if (b.held || ticks - b.seen > 30) continue;
-        const double dx = me[0] - b.at.x, dz = me[2] - b.at.z, s = std::sin(b.yaw), c = std::cos(b.yaw);
-        const double along = dx * s + dz * c, across = dx * c - dz * s;
-        if (along > -.35 || along < -2.6 || std::fabs(across) > 1 || std::fabs(me[1] - b.at.y) > 1.4) continue;
+        if (b.held || ticks - b.seen > 30 || !Behind(b)) continue;
         Card("Wheelbarrow", hand::Says(b.load).c_str(), "Take the handles");
         if (!work_pressed) return true;
         const double at[3] = { b.at.x, b.at.y, b.at.z };
-        const int rock = Find(Size(SIZE), at, .8);
-        if (rock < 0 || !game::RemoveRock(site, (size_t)rock)) return true;
-        const float toward = (float)b.yaw;
-        if (!TakeUp(Size(HANDLES), (float)(8 + b.load.m3 * 250), &toward)) { Stand(b); return true; }
-        push = {};
-        push.id = b.id; push.at = Axle(b); push.since = ticks;
-        push.axle_y = b.at.y - SIZE.y + hand::WHEEL;
-        push.around.ground = Ground; push.around.say = AskWay;
-        b.held = true;
+        Take(b, Find(Size(SIZE), at, .8));
         return true;
     }
     return false;
@@ -304,8 +330,9 @@ void Join() {
     game::CallPiece(Size(HANDLES), "cart");
     game::CallPiece(Size(LUMP), "lump");
 }
+void Close() { all.clear(); push = {}; }
 void Open(const std::vector<hand::Kept>& kept) {
-    all.clear(); push = {};
+    Close();
     sets_after = Number("minutes until concrete sets", .1, 1000, 10) * 60;
     body = Model("barrow.mesh"); wheel = Model("barrow_wheel.mesh"); lump = Model("lump.mesh");
     nothing = Model("nothing.mesh"); hard = Model("load_concrete.mesh");
@@ -362,6 +389,7 @@ void Tick(bool on_foot, int carried) {
     const bool handles = carried >= 0 && game::IsPiece(site, (size_t)carried, Size(HANDLES)) && game::RockAt(site, (size_t)carried, &p);
     if (handles) Push(p, carried);
     else if (push.id) PutDown();
+    else if (carried >= 0 && game::IsPiece(site, (size_t)carried, Size(SIZE))) Lifted(carried);
     else if (on_foot && carried < 0) TakeHold();
     if (ticks % 5 == 0) See();
 }

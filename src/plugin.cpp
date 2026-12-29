@@ -11,9 +11,10 @@ using namespace host;
 constexpr unsigned SETTLED = 75;                                   // ticks after which everything on a map lies where it lies
 
 static void OpenMap(uintptr_t s, const std::string& file, const std::string& save) {
-    Open(s, file.substr(file.find_last_of("/\\") + 1), save);
+    const std::vector<hand::Kept> kept = Open(s, file.substr(file.find_last_of("/\\") + 1), save);
     tools::Open();
     shovel::Open();
+    barrows::Open(kept);
     if (!store.trouble.empty()) { ml->Log(MOD, "%s", store.trouble.c_str()); store.trouble.clear(); }
 }
 static void Tick(uintptr_t s) {
@@ -34,7 +35,7 @@ static void Tick(uintptr_t s) {
         if (s != was || f != file) {
             was = s; file = f; site = 0;
             store.Close();
-            barrows::Open({});
+            barrows::Close();
             if (!f.empty()) OpenMap(s, f, save);
         }
     }

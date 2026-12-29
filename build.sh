@@ -15,21 +15,26 @@ cl %FLAGS% /Isdk /Foe\ sdk\example\example.cpp /LD /Fe:hand_tools_example.dll /l
 B
 sed -i 's/$/\r/' "$W/b.bat"; (cd "$W" && cmd.exe /c b.bat) || { echo "the build failed"; exit 1; }
 rm -rf build; mkdir -p build/hand_tools build/hand_tools_example
-cp "$W/hand_tools.dll" mod/mod.toml LICENSE THIRD_PARTY.md build/hand_tools/
+# every file here also lies over the game's own of that name, for the loader: so none has a name another mod may use
+cp "$W/hand_tools.dll" mod/mod.toml build/hand_tools/; mkdir build/hand_tools/hand_tools_licenses; cp LICENSE THIRD_PARTY.md build/hand_tools/hand_tools_licenses/
 cp "$W/hand_tools_example.dll" sdk/example/mod.toml build/hand_tools_example/
 python3 tools/models.py build/hand_tools build/hand_tools_example
+# The loader takes a folder with "official" in it for store items alone and leaves its .dll out, so the items have a folder of their own
+mkdir -p build/hand_tools_items; mv build/hand_tools/official build/hand_tools_items/
+sed -e 's/^name = .*/name = "Hand Tools, store items"/' -e 's/^description = .*/description = "The shovel and the wheelbarrow in the store. Belongs to Hand Tools."/' -e '/^events/,$d' mod/mod.toml > build/hand_tools_items/mod.toml
 rm -rf "$W"; echo "built build/hand_tools"
 if [ "$1" = zip ]; then      # the download: build/HandTools-<version>.zip
   python3 - <<'P'
 import os, tomllib, zipfile
 out = 'build/HandTools-%s.zip' % tomllib.load(open('mod/mod.toml', 'rb'))['version']
 with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-    for d, _, files in sorted(os.walk('build/hand_tools')):
-        for f in sorted(files): z.write(os.path.join(d, f), os.path.relpath(os.path.join(d, f), 'build'))
+    for part in ('build/hand_tools', 'build/hand_tools_items'):
+        for d, _, files in sorted(os.walk(part)):
+            for f in sorted(files): z.write(os.path.join(d, f), os.path.relpath(os.path.join(d, f), 'build'))
 print('packed', out)
 P
 fi
 if [ "$1" = install ]; then
   : "${DIRT_TOWN:?set DIRT_TOWN to the folder of the game}"
-  rm -rf "$DIRT_TOWN/mods/hand_tools"; cp -r build/hand_tools "$DIRT_TOWN/mods/"; echo "installed into the game"
+  rm -rf "$DIRT_TOWN/mods/hand_tools" "$DIRT_TOWN/mods/hand_tools_items"; cp -r build/hand_tools build/hand_tools_items "$DIRT_TOWN/mods/"; echo "installed into the game"
 fi

@@ -18,7 +18,7 @@ extern bool work_pressed, work_held, smooth_held;                  // the keys, 
 extern hand::Land& land;                                           // the ground of the open map
 extern hand::Store store;
 
-void Open(uintptr_t site, const std::string& map, const std::string& save);
+std::vector<hand::Kept> Open(uintptr_t site, const std::string& map, const std::string& save);      // what lay in the barrows of that save
 void Keys();
 double Number(const char* setting, double least, double most, double otherwise);
 double Ground(double x, double z);

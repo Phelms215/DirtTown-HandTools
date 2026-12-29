@@ -39,4 +39,8 @@ struct Frame { double x[3], y[3], z[3], at[3]; };                  // left, up, 
 struct Reach { Place place; double pitch = 0; bool ok = false; };  // where it would be if nothing were in the way
 Reach Follow(const Point& hold, double me_x, double me_z, double feet, const std::function<double(double, double)>& ground);
 Frame Body(const Place& p, double axle_y, double pitch);
+
+// ---- which of the game's loose pieces is which barrow: for each piece the number of the one known nearest to it, or -1. Those that
+// lie closest together find each other first, and none is taken twice
+std::vector<int> Match(const std::vector<Point>& pieces, const std::vector<Point>& known, double within);
 }

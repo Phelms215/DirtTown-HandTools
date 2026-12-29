@@ -130,5 +130,15 @@ int main() {
         CHECK(Follow({ 0, 10.75, .5 }, 0, 0, 10, Edge).ok);
         CHECK(!Follow({ 0, 10.75, .5 }, 0, 0, NAN, [](double, double) { return NAN; }).ok);
     }
+    {   // a save is loaded: each barrow finds its own piece again, though it settled a little, whatever order they come in
+        const std::vector<Point> known = { { 10, 0, 5 }, { 11, 0, 5 }, { 30, 0, 5 } };
+        std::vector<int> m = Match({ { 11.02, 0, 5 }, { 10.02, .1, 5.01 }, { 50, 0, 5 } }, known, 1.5);
+        CHECK(m.size() == 3 && m[0] == 1 && m[1] == 0 && m[2] == -1);
+        m = Match({ { 10.6, 0, 5 }, { 10.9, 0, 5 } }, known, 1.5);  // the nearer pair goes first, and the other takes what is left
+        CHECK(m[0] == 0 && m[1] == 1);
+        m = Match({ { 10, 0, 5 }, { 10.1, 0, 5 } }, { { 10, 0, 5 } }, 1.5);      // one barrow is never two pieces
+        CHECK(m[0] == 0 && m[1] == -1);
+        CHECK(Match({}, known, 1.5).empty() && Match({ { 10, 0, 5 } }, {}, 1.5)[0] == -1);
+    }
     return Done();
 }

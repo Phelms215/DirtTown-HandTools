@@ -123,4 +123,19 @@ Frame Body(const Place& p, double axle_y, double pitch) {
     f.at[0] = p.x - f.y[0] * WHEEL; f.at[1] = axle_y - f.y[1] * WHEEL; f.at[2] = p.z - f.y[2] * WHEEL;
     return f;
 }
+std::vector<int> Match(const std::vector<Point>& pieces, const std::vector<Point>& known, double within) {
+    struct Pair { double d; int piece, known; };
+    std::vector<Pair> near;
+    for (int i = 0; i < (int)pieces.size(); i++)
+        for (int k = 0; k < (int)known.size(); k++) {
+            const double d = std::hypot(pieces[i].x - known[k].x, pieces[i].z - known[k].z);
+            if (d < within) near.push_back({ d, i, k });
+        }
+    std::stable_sort(near.begin(), near.end(), [](const Pair& a, const Pair& b) { return a.d < b.d; });
+    std::vector<int> found(pieces.size(), -1);
+    std::vector<bool> taken(known.size());
+    for (const Pair& p : near)
+        if (found[p.piece] < 0 && !taken[p.known]) { found[p.piece] = p.known; taken[p.known] = true; }
+    return found;
+}
 }

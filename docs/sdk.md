@@ -45,7 +45,7 @@ centimetre. The model can have any size.
 | `draw` | draw it yourself, with `Draw`. Leave it null and your model is drawn |
 | `item` | the id of a store item. When one is delivered and lies still, the tool lies there in its place |
 
-A store item is an official mod of the game, in `official/<id>/` in your mod's folder. `mod/` here has none by hand: `tools/models.py` writes it.
+A store item is an official mod of the game, in `official/<id>/` in a mod folder of its own: the loader does not start the `.dll` of a folder that has `official` in it. One zip can hold both folders. `mod/` here has none by hand: `tools/models.py` writes it.
 
 `Card` shows the card at the bottom. Call it each tick you want it.
 

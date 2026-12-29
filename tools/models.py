@@ -1,5 +1,5 @@
 """Makes the models and the store items. usage: models.py <mod folder> <folder of the SDK example>
-models/ gets what the mod draws, official/hand_tools/ the two items for the game's own store. Metres, +x left, +y up, +z forward."""
+hand_tools_models/ gets what the mod draws, official/hand_tools/ the two items for the game's own store. Metres, +x left, +y up, +z forward."""
 import math, os, sys
 import numpy as np
 from meshkit import Part, write_mesh
@@ -123,7 +123,7 @@ version = 1
 '''
 
 def main(mod, example):
-    models, store = os.path.join(mod, 'models'), os.path.join(mod, 'official', 'hand_tools')
+    models, store = os.path.join(mod, 'hand_tools_models'), os.path.join(mod, 'official', 'hand_tools')
     for d in (models, store): os.makedirs(d, exist_ok=True)
     def save(folder, name, shape, *a):
         p = Part('body'); shape(p, *a); return write_mesh(os.path.join(folder, name + '.mesh'), [p])
@@ -138,7 +138,7 @@ def main(mod, example):
     items = ''
     def item(name, title, shape, **k):
         nonlocal items
-        save(store, name, *shape); items += f'\n[[item]]\nid = "{name}"\nfile = "{name}.toml"\nname = "{title}"\n'
+        save(store, name, *shape); items += f'\n[[item]]\nid = "{name}"\nfile = "{name}.toml"\n'
         with open(os.path.join(store, name + '.toml'), 'w') as f: f.write(ITEM.format(name=name, title=title, **k))
     item('hand_tools_shovel', 'Shovel', (shovel, .06), kg=5, middle=[0, .06, 0], inertia=[.1, .3, .1], box=[.11, .05, .7], at=[0, .05, 0], eye=[.05, .1, 0])
     item('hand_tools_wheelbarrow', 'Wheelbarrow', (standing,), kg=28, middle=[0, .33, -.7], inertia=[.4, .4, .4], box=[.33, .33, .86], at=[0, .33, -.8], eye=[.3, .66, 0])

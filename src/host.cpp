@@ -56,7 +56,7 @@ static std::string Profile() {                                     // while no s
     return best;
 }
 
-void Open(uintptr_t s, const std::string& map, const std::string& save) {
+std::vector<hand::Kept> Open(uintptr_t s, const std::string& map, const std::string& save) {
     site = s; ticks = 0; waiting.clear();
     ground.cell = game::CellSize(site);
     if (!(ground.cell > 0)) ground.cell = .25f;
@@ -64,7 +64,7 @@ void Open(uintptr_t s, const std::string& map, const std::string& save) {
     const std::string home = save.empty() ? Profile() : S(P(save).parent_path().parent_path() / MOD);
     store.Close();
     if (home.empty()) ml->Log(MOD, "the player's folder was not found: what lies in the wheelbarrows is not saved");
-    store.Open(home, map, save);
+    return store.Open(home, map, save);
 }
 void Keys() {                                                      // always, so that a key pressed a minute ago does not count now
     work_pressed = ml->KeyPressed(MOD, "work") != 0;
@@ -82,7 +82,7 @@ double Number(const char* setting, double least, double most, double otherwise) 
 }
 double Ground(double x, double z) { return game::Ground(site, x, z); }
 int Model(const char* file) {
-    const int m = game::LoadModel(site, (folder + "models/" + file).c_str());
+    const int m = game::LoadModel(site, (folder + "hand_tools_models/" + file).c_str());
     if (m < 0) ml->Log(MOD, "the model %s did not load", file);
     return m;
 }

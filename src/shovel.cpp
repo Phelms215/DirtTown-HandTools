@@ -16,7 +16,7 @@ enum Stroke { REST, INTO, THROW };
 static struct {
     int kind = -1; double m3 = 0;                                  // on the blade
     Stroke stroke = REST; float t = 0;                             // seconds into it
-    double x = 0, z = 0; bool aimed = false;                       // where it works
+    double x = 0, z = 0; bool aimed = false, over = false;                       // where it works
     float pitch = LIES, slide = 0;                                 // how it is held now
     unsigned last = 0;                                             // smoothing
 } spade;
@@ -27,7 +27,8 @@ static void Aim(double fx, double fz, float look) {
     const double away = std::clamp(1.5 / std::tan(std::clamp(-(double)look, .3, 1.3)), .95, most);
     spade.x = me[0] + fx * away; spade.z = me[2] + fz * away;
     const double g = Ground(spade.x, spade.z);
-    spade.aimed = std::isfinite(g) && std::fabs(g - (me[1] - .9)) < 1.6;
+    spade.over = barrows::Over(spade.x, spade.z) != nullptr;                // a wheelbarrow stands there
+    spade.aimed = !spade.over && std::isfinite(g) && std::fabs(g - (me[1] - .9)) < 1.6;
 }
 static void Unload(bool all) {                                     // what is on the blade goes where it is aimed
     if (spade.m3 <= 0) return;
@@ -63,7 +64,11 @@ static float Loaded(double fx, double fz) {
     char s[96];
     double in = 0;
     const bool tray = barrows::Tray(fx, fz, spade.kind, &spade.x, &spade.z, &in);
-    if (tray) snprintf(s, sizeof s, "The wheelbarrow is %.0f%% full", in / hand::HOLDS * 100);
+    const barrows::Barrow* full = tray ? nullptr : barrows::Over(spade.x, spade.z);
+    if (tray && in < 1e-6) snprintf(s, sizeof s, "The wheelbarrow is empty");
+    else if (tray) snprintf(s, sizeof s, "The wheelbarrow is %.0f%% full", in / hand::HOLDS * 100);
+    else if (full && full->load.kind != spade.kind) snprintf(s, sizeof s, "There is something else in the wheelbarrow");
+    else if (full) snprintf(s, sizeof s, full->load.set ? "The concrete in the wheelbarrow is hard" : "The wheelbarrow is full");
     else snprintf(s, sizeof s, "On the blade: %s", hand::KINDS[spade.kind].title);
     const bool can = tray || spade.aimed;
     Card("Shovel", s, !can ? nullptr : tray ? "Throw it in the wheelbarrow" : "Throw it there");
@@ -72,7 +77,7 @@ static float Loaded(double fx, double fz) {
 }
 static float Empty(float* slide) {
     const int under = spade.aimed ? hand::SoftAt(land, spade.x, spade.z) : -1;
-    const char* state = !spade.aimed ? "Look at the ground in front of you" : under < 0 ? "Too hard for a shovel" : hand::KINDS[under].title;
+    const char* state = spade.over ? "The wheelbarrow is in the way" : !spade.aimed ? "Look at the ground in front of you" : under < 0 ? "Too hard for a shovel" : hand::KINDS[under].title;
     Card("Shovel", state, under >= 0 ? "Dig" : nullptr, under >= 0 ? "Hold to smooth the ground" : nullptr);
     if (work_pressed && under >= 0) { spade.stroke = INTO; spade.t = 0; return LIES; }
     if (!smooth_held || under < 0) return LIES;
