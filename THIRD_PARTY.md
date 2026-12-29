@@ -3,6 +3,7 @@
 | What | Whose | Licence | Where |
 |---|---|---|---|
 | Dirt Town Mod Loader SDK: `modloader.h` | veilednet | MIT, `third_party/modloader/LICENSE` | built into `hand_tools.dll` |
+| Planner SDK: `planner.h` | Phelms215 | MIT, `third_party/planner/LICENSE` | built into `hand_tools.dll`, to know when its board is open |
 
 The models are made by `tools/models.py`. No model, picture or sound of the game, or of another mod, is in here.
 

@@ -1,4 +1,5 @@
 #include "host.h"
+#include "../third_party/planner/planner.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -69,6 +70,8 @@ void Keys() {                                                      // always, so
     work_pressed = ml->KeyPressed(MOD, "work") != 0;
     work_held = ml->KeyHeld(MOD, "work") != 0;
     smooth_held = ml->KeyHeld(MOD, "smooth") != 0;
+    const PlannerApi* planner = PlannerBind();                     // its drawing board takes the same keys. Null when it is not installed
+    if (planner && planner->IsOpen()) work_pressed = work_held = smooth_held = false;
 }
 double Number(const char* setting, double least, double most, double otherwise) {
     char s[64] = "";
