@@ -1,0 +1,143 @@
+#include "store.h"
+#include "data.h"
+#include "file.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <filesystem>
+
+namespace hand {
+namespace fs = std::filesystem;
+static fs::path P(const std::string& s) { return fs::path(std::u8string(s.begin(), s.end())); }
+static bool There(const std::string& f) { std::error_code e; return fs::exists(P(f), e); }
+static fs::file_time_type Time(const std::string& f) {
+    std::error_code e;
+    const auto t = fs::last_write_time(P(f), e);
+    return e ? fs::file_time_type{} : t;
+}
+static std::string Stamp(const std::string& f) { return f.empty() ? "" : std::to_string((long long)Time(f).time_since_epoch().count()); }
+static void Remove(const std::string& f) {
+    std::error_code e;
+    for (const char* tail : { "", ".1", ".2", ".3" }) fs::remove(P(f + tail), e);
+}
+static std::string Safe(std::string s) {
+    for (char& c : s) if (strchr("\\/:*?\"<>|", c) || (unsigned char)c < 32) c = '_';
+    return s;
+}
+
+// ---- the text
+static void Add(Data& d, const char* section, const std::vector<Kept>& all) {
+    for (const Kept& k : all) {
+        Table& t = d.Add(section);
+        t.Set("at", Array{ k.at[0], k.at[1], k.at[2] }).Set("yaw", k.yaw);
+        if (k.held) t.Set("held", true);
+        if (k.load.kind < 0) continue;
+        t.Set("load", KINDS[k.load.kind].name).Set("m3", k.load.m3);
+        if (k.load.age > 0) t.Set("age", k.load.age);
+        if (k.load.set) t.Set("set", true);
+    }
+}
+std::string Print(const Book& b) {
+    Data d;
+    d.top.Set("format", 1).Set("stamp", b.stamp);
+    Add(d, "barrow", b.now);
+    Add(d, "saved", b.saved);
+    return Write(d);
+}
+static std::vector<Kept> All(const Data& d, const char* section) {      // one that makes no sense is left out
+    std::vector<Kept> v;
+    for (const Table* t : d.All(section)) {
+        Kept k;
+        const std::vector<double> at = t->Numbers("at");
+        if (at.size() != 3 || !std::isfinite(at[0] + at[1] + at[2])) continue;
+        std::copy(at.begin(), at.end(), k.at);
+        k.yaw = t->Number("yaw"); k.held = t->Flag("held");
+        if (!std::isfinite(k.yaw)) k.yaw = 0;
+        k.load.kind = KindNamed(t->Text("load"));
+        const double m3 = t->Number("m3"), age = t->Number("age");
+        if (k.load.kind >= 0 && m3 > 0 && std::isfinite(m3)) {
+            k.load.m3 = std::min(m3, HOLDS);
+            k.load.age = std::isfinite(age) ? std::max(age, 0.) : 0;
+            k.load.set = t->Flag("set") && k.load.kind == WET_CONCRETE;
+        } else k.load = {};
+        v.push_back(k);
+    }
+    return v;
+}
+bool Read(const std::string& text, Book* out, std::string* why) {
+    Data d;
+    if (!Parse(text, &d, why)) return false;
+    if (d.top.Number("format") != 1) { *why = "it is of a newer version"; return false; }
+    out->stamp = d.top.Text("stamp"); out->now = All(d, "barrow"); out->saved = All(d, "saved");
+    return true;
+}
+
+// ---- the files
+std::string Store::NewFile() const { return home + "/loads/new-" + Safe(map) + ".toml"; }      // of a map that was not saved yet
+std::string Store::File() const {
+    if (save.empty()) return NewFile();
+    const auto u = P(save).stem().u8string();
+    return home + "/loads/" + std::string(u.begin(), u.end()) + ".toml";
+}
+void Store::Write() {
+    std::string why;
+    if (!open || home.empty()) return;
+    book.stamp = stamp; written = book.now; waited = 0;
+    if (!SaveSafely(File(), Print(book), &why)) trouble = "what lies in the wheelbarrows was not saved: " + why;
+}
+std::vector<Kept> Store::Open(const std::string& h, const std::string& m, const std::string& s) {
+    home = h; map = m; save = s; stamp = Stamp(s); book = {}; trouble.clear(); open = true;
+    if (home.empty()) return {};
+    if (save.empty()) { Remove(NewFile()); return {}; }            // a new game starts with nothing
+
+    const std::string own = File(), fresh = NewFile();
+    // The first save of a new map may be the one the game makes while it closes. What we had then lies in the new game's file, and is
+    // older than that save, but younger than anything an earlier game left under the same name
+    const bool first = There(fresh) && Time(fresh) <= Time(save) && (!There(own) || Time(own) <= Time(fresh));
+    const std::string& file = first ? fresh : own;
+    std::string text, from, why;
+    Book read;
+    if (LoadSafely(file, &text, &from)) {
+        if (Read(text, &read, &why)) book.now = !first && read.stamp == stamp ? read.saved : read.now;
+        else trouble = "what lay in the wheelbarrows could not be read: " + why;
+    } else if (There(file)) trouble = "the file of what lies in the wheelbarrows is damaged, and so are its copies";
+    if (!trouble.empty()) { std::error_code e; fs::rename(P(file), P(file + ".broken"), e); }
+    if (first) Remove(fresh);
+    book.saved = book.now;
+    const std::string said = trouble;
+    Write();
+    if (!said.empty()) trouble = said;
+    return book.now;
+}
+static bool Holds(const Kept& a, const Kept& b) {                  // the same
+    return a.held == b.held && a.load.kind == b.load.kind && std::fabs(a.load.m3 - b.load.m3) < 1e-5
+        && std::fabs(a.load.age - b.load.age) < 20 && a.load.set == b.load.set;
+}
+static bool Stands(const Kept& a, const Kept& b) {                 // in the same place
+    return std::hypot(a.at[0] - b.at[0], a.at[1] - b.at[1], a.at[2] - b.at[2]) < .25 && std::fabs(a.yaw - b.yaw) < .2;
+}
+static bool All(const std::vector<Kept>& a, const std::vector<Kept>& b, bool (*same)(const Kept&, const Kept&)) {
+    return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), same);
+}
+void Store::Put(const std::vector<Kept>& now) {
+    if (!open) return;
+    book.now = now;
+    const bool holds = All(now, written, Holds);
+    if (holds && All(now, written, Stands)) return;
+    if (holds && ++waited < 20) return;                            // it is being pushed along
+    Write();
+}
+void Store::Look(const std::string& s) {
+    if (!open || s.empty()) return;
+    const std::string t = Stamp(s);
+    if (s == save && t == stamp) return;
+    const std::string left = save.empty() ? NewFile() : "";
+    save = s; stamp = t; book.saved = book.now;
+    Write();
+    if (!left.empty()) Remove(left);
+}
+void Store::Close() {
+    if (open && waited > 0) Write();
+    open = false; book = {}; written.clear(); waited = 0;
+}
+}

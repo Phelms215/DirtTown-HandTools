@@ -1,0 +1,16 @@
+name = "Hand Tools SDK example"
+version = "0.1.0"
+author = "Phelms215"
+description = "Shows modders how to add to Hand Tools. Players do not need it."
+loader = "4.0"
+events = ["tick"]
+
+[[setting]]
+name = "bucket"
+default = "none"
+help = "Puts a bucket of wet concrete in your empty hands. It never runs out."
+
+[[setting]]
+name = "block"
+default = "none"
+help = "No wheelbarrow gets past the spot you stand on. Press it again to clear it."

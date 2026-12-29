@@ -1,0 +1,21 @@
+name = "Hand Tools"
+version = "0.1.0"
+author = "Phelms215"
+description = "A shovel that digs the real ground, and a wheelbarrow to move it in. Other mods can add hand tools of their own."
+loader = "4.0"
+events = ["tick"]
+
+[[setting]]
+name = "work"
+default = "E"
+help = "With a shovel: dig, and throw what is on it. At a wheelbarrow: take its handles. Pushing it: hold to tip it out."
+
+[[setting]]
+name = "smooth"
+default = "R"
+help = "With an empty shovel: hold to smooth the ground in front of you."
+
+[[setting]]
+name = "minutes until concrete sets"
+default = "10"
+help = "How long wet concrete can stay in a wheelbarrow before it is hard."

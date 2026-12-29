@@ -1,0 +1,84 @@
+# Working with Hand Tools
+
+One C header, `sdk/hand_tools.h`, is all your mod needs. With it your mod can
+
+* bring a hand tool of its own,
+* pour something, and be asked when something is poured,
+* see and change what lies in a wheelbarrow,
+* say where a wheelbarrow cannot go.
+
+The shovel comes in through the same `AddTool`. `sdk/example` is a small mod that does some of each.
+
+## Start
+```c
+#include "hand_tools.h"
+
+static const HandToolsApi* hands;
+
+static void Tick(uintptr_t site) {
+    static int joined = 0;
+    if (!joined) { joined = 1; hands = HandToolsBind(); if (hands) hands->AddTool(&broom); }
+    if (!hands) return;       // Hand Tools is not installed, or is off
+}
+```
+Call `HandToolsBind()` from your first tick, not from `DllMain`: then it does not matter which mod loads first. If your mod cannot do without
+Hand Tools, name it in the `requires` of your `mod.toml`.
+
+Call everything from the game's main thread: your tick, or one of the callbacks. In multiplayer Hand Tools does nothing, and every call that takes
+a `site` returns 0. If one of your callbacks crashes it is not called again until the game is started again, and the log says so.
+
+Materials go by the game's own names. A wheelbarrow takes `dirt`, `sand`, `gravel`, `clay`, `snow`, `duff`, `topsoil`, `moraine`, `quartz_gravel`,
+`rusty_ore`, `rusty_ore_2`, `blue_ore_2`, `asphalt` and `wet_concrete`, when the map has them.
+
+## A tool of your own
+To the game a tool is a loose piece like a rock: one picks it up, puts it down, lays it on a truck, and it is saved with the map. Its **size** is
+how it is told from everything else, also in an old save. So choose one no other tool has, at least 2 mm different, and do not change it later.
+
+The game does not make a piece of just any size. Half sizes that worked: `.08 .07 .30`, `.06 .06 .50`, `.05 .05 .90`. Some that did not:
+`.07 .07 .30`, `.15 .05 .30`, `.10 .10 .10`, `.04 .04 1.40`, `.03 .20 .50`. Try yours in the game with `TakeUp`; if nothing comes, change it by a
+centimetre. The model can have any size.
+
+| | |
+|---|---|
+| `held` | each tick while the player holds it. Look at `work_pressed`, `work_held` and `smooth_held`, so every tool works with the same keys. Change `grip` to move the tool: that is how the shovel digs |
+| `let_go` | it was put down |
+| `draw` | draw it yourself, with `Draw`. Leave it null and your model is drawn |
+| `item` | the id of a store item. When one is delivered and lies still, the tool lies there in its place |
+
+A store item is an official mod of the game, in `official/<id>/` in your mod's folder. `mod/` here has none by hand: `tools/models.py` writes it.
+
+`Card` shows the card at the bottom. Call it each tick you want it.
+
+## Pouring
+`Spill(site, "wet_concrete", x, z, m3)` offers something to whatever is at that spot: first a wheelbarrow, then each mod that asked with `Takes`. It
+returns how much was taken. The rest is still yours, and it is up to you to put it on the ground or stop pouring.
+
+A mod with a form to fill asks to be asked:
+```c
+static double Take(uintptr_t site, const char* material, double x, double z, double m3) {
+    if (strcmp(material, "wet_concrete") || !InMyForm(x, z)) return 0;
+    return Fill(m3);          // how much went in
+}
+hands->Takes(Take);
+```
+What the player shovels or tips out goes the same way. Your own `Spill` asks you as well.
+
+## Wheelbarrows
+`Barrows` lists them, `Barrow` looks one up by its id. An id is good while the map is open. `SetLoad` puts something else in it, or nothing.
+
+To take a loaded wheelbarrow to another map, keep its `HandLoad`, `RemoveBarrow` it here and `AddBarrow` it there. `age` and `set` go along, so concrete
+goes on setting. `AddBarrow` returns 0 when the game has no room for it there: try again a little higher or to the side.
+
+`RemoveBarrow` returns 0 while the player is pushing it.
+
+## In its way
+Loose pieces, machines and steps in the ground stop a wheelbarrow already. For what only your mod knows of, a wall or fresh concrete, use `Way`. You get
+the rectangle it is about to stand on, many times a second, so answer quickly:
+
+| | |
+|---|---|
+| `HAND_NO_SAY` | nothing of yours is there |
+| `HAND_BLOCKED` | it cannot go there |
+| `HAND_OPEN` | it can, even where a machine stands: under a chute, for instance |
+
+It can always be pulled out of a place you call blocked, if it is there already.

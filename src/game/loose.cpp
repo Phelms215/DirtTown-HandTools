@@ -1,0 +1,160 @@
+#include "inside.h"
+#include <cmath>
+#include <vector>
+
+// Rocks are 0x480 bytes each, side by side: +0 its body, +0x10 its half size, +0x28 its weight, +0x2C its material, +0x80 how many corners
+namespace game {
+struct Points { const float* p; uint64_t n, room; };
+constexpr uint64_t CORNERS = 24;                                   // of ours. A real rock has another number
+
+size_t Rocks(uintptr_t site) { return B ? (size_t)At<uint64_t>(site + B->rocks + 8) : 0; }
+static uintptr_t Rock(uintptr_t site, size_t i) { return i < Rocks(site) ? At<uintptr_t>(site + B->rocks) + i * ROCK : 0; }
+static bool Ours(uintptr_t r, const Half& h) {
+    if (!r || At<int>(r) == -1 || At<uint64_t>(r + 0x80) != CORNERS) return false;
+    const float* e = &At<float>(r + 0x10);
+    return std::fabs(e[0] - h.x) < 5e-4f && std::fabs(e[1] - h.y) < 5e-4f && std::fabs(e[2] - h.z) < 5e-4f;
+}
+bool IsPiece(uintptr_t site, size_t i, const Half& h) { return Ours(Rock(site, i), h); }
+bool RockHalf(uintptr_t site, size_t i, Half* out) {
+    const uintptr_t r = Rock(site, i);
+    if (!r || At<int>(r) == -1) return false;
+    memcpy(out, &At<float>(r + 0x10), sizeof *out);
+    return std::isfinite(out->x + out->y + out->z);
+}
+bool RockAt(uintptr_t site, size_t i, Pose* out) {
+    const uintptr_t r = Rock(site, i);
+    if (!r || At<int>(r) == -1) return false;
+    alignas(32) Pose p{};
+    __try {
+        Fn<void (*)(Pose*, uintptr_t, uint32_t)>(B->body_at)(&p, site + B->physics, At<uint32_t>(r));
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    *out = p;
+    return std::isfinite(p.at[0]) && std::isfinite(p.at[1]) && std::isfinite(p.at[2]);
+}
+int Carried(uintptr_t site) {
+    if (!B) return -1;
+    const int body = At<int>(site + B->carried);
+    if (body == -1) return -1;
+    for (size_t i = 0; i < Rocks(site); i++) if (At<int>(Rock(site, i)) == body) return (int)i;
+    return -1;
+}
+Grip& HeldBy(uintptr_t site) { return At<Grip>(site + B->grip); }
+
+// ---- making one
+// What it is made of only sets how it slides and sounds. Its weight is made up for below
+static int Stone(uintptr_t site) {
+    const uintptr_t list = At<uintptr_t>(site + B->materials);
+    const uint64_t n = At<uint64_t>(site + B->materials + 8);
+    for (size_t i = 0; i < Rocks(site); i++) if (const int m = At<int>(Rock(site, i) + 0x2C); m >= 0 && (uint64_t)m < n) return m;
+    int best = -1; float most = 0;
+    for (uint64_t i = 0; i < n; i++) if (const float d = At<float>(list + i * MATERIAL + 0xBC); d > most) { most = d; best = (int)i; }
+    return best;
+}
+static uint32_t FirstNumber() {                                    // the game wants a number it has not seen this session: each mod has its own range
+    uint32_t h = 2166136261u;
+    for (const char* c = mod; *c; c++) h = (h ^ (uint8_t)*c) * 16777619u;
+    return 0x70000000u + ((h & 0x7FF) << 16);
+}
+// On its own, because what can fail inside the game may not share a function with C++ objects
+static bool MakeRock(uintptr_t site, uint32_t number, const double* at, const float* turn, const float* half, int stone, const Points* pts) {
+    using Make = void (*)(uintptr_t, uint32_t, const double*, const float*, const float*, int, int, const Points*, float);
+    __try {
+        Fn<Make>(B->rock_make)(site, number, at, turn, half, stone, 0, pts, 0);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+bool AddPiece(uintptr_t site, const Half& h, float kg, const double at[3], float yaw) {
+    if (!B) return false;
+    static uint32_t number = FirstNumber();
+    const size_t before = Rocks(site);
+    const int stone = Stone(site);
+    if (stone < 0) return false;
+
+    // The game reaches for a rock's corners from 60 cm away, so a long piece needs some all along it. Each ring is a hair wider
+    // towards the middle, or the hull would drop the ones in between. The game keeps 1/127 of the size.
+    static const float along[6] = { -1, -.6f, -.2f, .2f, .6f, 1 }, wide[6] = { 124, 126, 127, 127, 126, 124 };
+    alignas(16) float corners[CORNERS][4] = {};
+    for (int i = 0; i < (int)CORNERS; i++) {
+        float* c = corners[i]; const int ring = i / 4;
+        c[0] = (i & 1 ? h.x : -h.x) * wide[ring] / 127;
+        c[1] = (i & 2 ? h.y : -h.y) * wide[ring] / 127;
+        c[2] = c[3] = h.z * along[ring];
+    }
+    const Points pts{ &corners[0][0], CORNERS, CORNERS };
+    alignas(32) const double p[4] = { at[0], at[1], at[2], at[2] };
+    alignas(16) const float q[4] = { 0, std::sin(yaw / 2), 0, std::cos(yaw / 2) }, half[4] = { h.x, h.y, h.z, h.z };
+
+    // The routine always makes stone. The density is ours for the length of the call, and the rock's own factor keeps the weight
+    // right when a save is loaded
+    float& density = At<float>(site + B->density);
+    const float stone_kg = 8 * h.x * h.y * h.z * At<float>(At<uintptr_t>(site + B->materials) + stone * MATERIAL + 0xBC) * density;
+    if (!(stone_kg > 0)) return false;
+    const float was = density, factor = kg / stone_kg;
+    density = was * factor;
+    const bool made = MakeRock(site, number++, p, q, half, stone, &pts);
+    density = was;
+    if (!made) { ml->Log(mod, "making a loose piece failed"); return false; }
+    if (Rocks(site) != before + 1) return false;
+    At<float>(Rock(site, before) + 0xB0) = factor;
+    return true;
+}
+bool RemoveRock(uintptr_t site, size_t i) {
+    if (!Rock(site, i)) return false;
+    const size_t before = Rocks(site);
+    __try {
+        if (Carried(site) == (int)i) Fn<void (*)(uintptr_t, const char*)>(B->rock_drop)(site, "it is put away");
+        Fn<void (*)(uintptr_t, uint64_t)>(B->rock_remove)(site, i);
+    } __except (EXCEPTION_EXECUTE_HANDLER) { ml->Log(mod, "removing a loose piece failed"); return false; }
+    return Rocks(site) + 1 == before;
+}
+
+// ---- lifting
+static void Lift(uintptr_t site) {                                 // as the player's own key does
+    __try { Fn<void (*)(uintptr_t)>(B->lift)(site); } __except (EXCEPTION_EXECUTE_HANDLER) { ml->Log(mod, "lifting failed"); }
+}
+// The game takes what is nearest to the chest and passes over what is too heavy. For this one call everything else is.
+bool LiftThis(uintptr_t site, size_t i) {
+    if (!B || !Rock(site, i) || Carried(site) >= 0) return false;
+    const size_t n = Rocks(site);
+    const uintptr_t first = Rock(site, 0);
+    static std::vector<float> kg; kg.resize(n);
+    for (size_t k = 0; k < n; k++) {
+        float& w = At<float>(first + k * ROCK + 0x28);
+        kg[k] = w;
+        if (k != i) w = 1e30f;
+    }
+    Lift(site);
+    if (Rocks(site) == n && Rock(site, 0) == first) for (size_t k = 0; k < n; k++) At<float>(first + k * ROCK + 0x28) = kg[k];
+    else ml->Log(mod, "the loose pieces moved while one was lifted");
+    return Carried(site) == (int)i;
+}
+
+// ---- the game's prompt: "pick up the rock"
+static struct { Half half; char word[5]; } called[32];
+static int calls = 0;
+static Text* (*orig_prompt)(Text*, uintptr_t, const Text*);
+void CallPiece(const Half& h, const char* four) {
+    if (calls >= 32 || strlen(four) != 4) return;
+    called[calls].half = h;
+    memcpy(called[calls++].word, four, 5);
+}
+static void Reword(Text* t, uintptr_t site) {
+    __try {
+        if (!t->n || !calls) return;
+        const int in_arms = Carried(site);
+        const char* why;
+        const auto choose = Fn<uintptr_t (*)(uintptr_t, void*, const char**)>(B->lift_choose);
+        const uintptr_t r = in_arms >= 0 ? Rock(site, (size_t)in_arms) : choose(site, nullptr, &why);
+        for (int i = 0; i < calls; i++) if (Ours(r, called[i].half)) {
+            if (char* at = (char*)strstr(t->p, "the rock")) memcpy(at + 4, called[i].word, 4);
+            return;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
+static Text* Prompt(Text* out, uintptr_t site, const Text* key) {
+    Text* t = orig_prompt(out, site, key);
+    Reword(out, site);
+    return t;
+}
+bool HookPrompt() { return ml->HookCall(mod, B->prompt.site, B->prompt.target, (void*)&Prompt, (void**)&orig_prompt) != 0; }
+}
