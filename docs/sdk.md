@@ -75,6 +75,10 @@ goes on setting. `AddBarrow` returns 0 when the game has no room for it there: t
 
 `RemoveBarrow` returns 0 while the player is pushing it.
 
+## While you have a window open
+The player types in your window, and E is a letter there. Call `Rest` each tick while your window has the keyboard, and no hand tool listens to its keys,
+neither ours nor those of other mods. It is new in version 2, so look first: `if (hand->version >= 2) hand->Rest();`
+
 ## In its way
 Loose pieces, machines and steps in the ground stop a wheelbarrow already. For what only your mod knows of, a wall or fresh concrete, use `Way`. You get
 the rectangle it is about to stand on, many times a second, so answer quickly:

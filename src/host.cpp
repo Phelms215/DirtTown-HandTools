@@ -66,12 +66,14 @@ std::vector<hand::Kept> Open(uintptr_t s, const std::string& map, const std::str
     if (home.empty()) ml->Log(MOD, "the player's folder was not found: what lies in the wheelbarrows is not saved");
     return store.Open(home, map, save);
 }
+static uint64_t rests = 0;                                         // when a mod last said that its window has the keyboard
+void Rest() { rests = GetTickCount64(); }
 void Keys() {                                                      // always, so that a key pressed a minute ago does not count now
     work_pressed = ml->KeyPressed(MOD, "work") != 0;
     work_held = ml->KeyHeld(MOD, "work") != 0;
     smooth_held = ml->KeyHeld(MOD, "smooth") != 0;
     const PlannerApi* planner = PlannerBind();                     // its drawing board takes the same keys. Null when it is not installed
-    if (planner && planner->IsOpen()) work_pressed = work_held = smooth_held = false;
+    if ((planner && planner->IsOpen()) || GetTickCount64() - rests < 150) work_pressed = work_held = smooth_held = false;
 }
 double Number(const char* setting, double least, double most, double otherwise) {
     char s[64] = "";

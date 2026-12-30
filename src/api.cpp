@@ -74,7 +74,7 @@ static int RemoveBarrow(uintptr_t s, uint32_t id) { return Here(s) && barrows::R
 static int Way(int (*way)(uintptr_t, const HandSpot*)) { return barrows::Way(way); }
 
 static const HandToolsApi API = { HAND_TOOLS_API, AddTool, TakeUp, Held, Show, LoadModel, Draw, Spill, Takes,
-    BarrowHolds, Barrows, Barrow, SetLoad, AddBarrow, RemoveBarrow, Way };
+    BarrowHolds, Barrows, Barrow, SetLoad, AddBarrow, RemoveBarrow, Way, Rest };
 extern "C" __declspec(dllexport) const HandToolsApi* HandToolsGet(int version) {
     return on && version >= 1 && version <= HAND_TOOLS_API ? &API : nullptr;
 }

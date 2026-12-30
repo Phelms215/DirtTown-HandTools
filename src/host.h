@@ -20,6 +20,7 @@ extern hand::Store store;
 
 std::vector<hand::Kept> Open(uintptr_t site, const std::string& map, const std::string& save);      // what lay in the barrows of that save
 void Keys();
+void Rest();                                                       // a window of another mod has the keyboard just now
 double Number(const char* setting, double least, double most, double otherwise);
 double Ground(double x, double z);
 int Model(const char* file);                                       // one of ours
