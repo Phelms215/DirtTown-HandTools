@@ -1,6 +1,7 @@
 #include "tools.h"
 #include "hand/check.h"
 #include "wheelbarrow.h"
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <deque>
@@ -48,6 +49,16 @@ bool TakeUp(const char* id) {
     return false;
 }
 
+// Whoever stands still works where they look: the body comes round to it, which otherwise only walking does. Not with a long
+// board in the arms, that would sweep things over
+static void Turn(const HandTool& t, float heading, float yaw) {
+    static double was[2];
+    const bool still = std::hypot(me[0] - was[0], me[2] - was[1]) < .004;
+    was[0] = me[0]; was[1] = me[2];
+    if (!still || std::max(t.half.x, t.half.z) > .8f) return;
+    const float off = std::remainder(-yaw - 3.14159265f - heading, 6.2831853f);
+    if (std::fabs(off) > .05f) game::Face(site, std::remainder(heading + std::clamp(off, -.07f, .07f), 6.2831853f));
+}
 void Tick(int carried) {
     Tool* now = nullptr;
     Pose p;
@@ -65,7 +76,7 @@ void Tick(int carried) {
     game::HandsOnIt(site);
     if (!now->t.held || now->off) return;
     float heading, yaw, look = 0;
-    game::Look(site, &heading, &yaw, &look);
+    if (game::Look(site, &heading, &yaw, &look)) Turn(now->t, heading, yaw);
     HandGrip mine = now->t.grip;
     HandHeld h{};
     h.site = site; h.at = ToSdk(p); h.look = look; h.grip = &mine;

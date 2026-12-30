@@ -75,4 +75,9 @@ bool Look(uintptr_t site, float* heading, float* yaw, float* pitch) {
         return std::isfinite(*heading + *yaw + *pitch);
     } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
+void Face(uintptr_t site, float heading) {
+    float was, yaw, pitch;
+    if (!std::isfinite(heading) || !Look(site, &was, &yaw, &pitch)) return;
+    __try { At<float>(ml->Controlled(site) + B->heading) = heading; } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
 }

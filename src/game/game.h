@@ -20,6 +20,7 @@ bool Init(const MLApi* api, const char* mod, void (*on_draw)(uintptr_t site));
 // ---- the site
 bool SiteFiles(uintptr_t site, std::string* file, std::string* save, std::string* title);      // false on the main menu
 bool Look(uintptr_t site, float* heading, float* yaw, float* pitch);                           // false when seated
+void Face(uintptr_t site, float heading);                          // turns the figure on foot
 
 // ---- models
 int LoadModel(uintptr_t site, const char* path);                   // -1: it did not load. The game keeps one for each path

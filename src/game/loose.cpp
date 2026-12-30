@@ -171,23 +171,23 @@ static bool Stuck(uintptr_t site, uintptr_t rock, const Pose* at, float* newtons
 bool HookStuck() { return ml->HookCall(mod, B->stuck.site, B->stuck.target, (void*)&Stuck, (void**)&orig_stuck) != 0; }
 
 // ---- the game's prompt: "pick up the rock"
-static struct { Half half; char word[5]; } called[32];
-static int calls = 0;
+struct Called { Half half; char word[5]; };
+static std::vector<Called> called;
 static Text* (*orig_prompt)(Text*, uintptr_t, const Text*);
 void CallPiece(const Half& h, const char* four) {
-    if (calls >= 32 || strlen(four) != 4) return;
-    called[calls].half = h;
-    memcpy(called[calls++].word, four, 5);
+    if (strlen(four) != 4) return;
+    called.push_back({ h, {} });
+    memcpy(called.back().word, four, 5);
 }
 static void Reword(Text* t, uintptr_t site) {
     __try {
-        if (!t->n || !calls) return;
+        if (!t->n || called.empty()) return;
         const int in_arms = Carried(site);
         const char* why;
         const auto choose = Fn<uintptr_t (*)(uintptr_t, void*, const char**)>(B->lift_choose);
         const uintptr_t r = in_arms >= 0 ? Rock(site, (size_t)in_arms) : choose(site, nullptr, &why);
-        for (int i = 0; i < calls; i++) if (Ours(r, called[i].half)) {
-            if (char* at = (char*)strstr(t->p, "the rock")) memcpy(at + 4, called[i].word, 4);
+        for (const Called& c : called) if (Ours(r, c.half)) {
+            if (char* at = (char*)strstr(t->p, "the rock")) memcpy(at + 4, c.word, 4);
             return;
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {}
