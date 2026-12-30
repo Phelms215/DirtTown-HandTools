@@ -148,6 +148,28 @@ bool LiftThis(uintptr_t site, size_t i) {
     return Carried(site) == (int)i;
 }
 
+// ---- a thin piece that settled a little into gravel is held by thousands of newtons in the game's count, and it lifts nothing that is held
+// by more than 1000. A piece of ours comes out as long as some of it shows. One that is covered must be dug out
+static bool (*orig_stuck)(uintptr_t, uintptr_t, const Pose*, float*);
+static bool Shows(uintptr_t site, const Half& h, const Pose& p) {
+    for (int i = 0; i < 27; i++) {                                 // corners, middles of the edges and of the sides
+        const float a = (float)(i % 3 - 1) * h.x * .9f, b = (float)(i / 3 % 3 - 1) * h.y, c = (float)(i / 9 - 1) * h.z * .9f;
+        const double x = p.at[0] + p.x[0] * a + p.y[0] * b + p.z[0] * c, y = p.at[1] + p.x[1] * a + p.y[1] * b + p.z[1] * c, z = p.at[2] + p.x[2] * a + p.y[2] * b + p.z[2] * c;
+        if (y > Ground(site, x, z) + .01) return true;
+    }
+    return false;
+}
+static bool Stuck(uintptr_t site, uintptr_t rock, const Pose* at, float* newtons) {
+    if (!orig_stuck(site, rock, at, newtons)) return false;
+    __try {
+        if (At<uint64_t>(rock + 0x80) != CORNERS) return true;
+        Half h;
+        memcpy(&h, &At<float>(rock + 0x10), sizeof h);
+        return !Shows(site, h, *at);
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return true; }
+}
+bool HookStuck() { return ml->HookCall(mod, B->stuck.site, B->stuck.target, (void*)&Stuck, (void**)&orig_stuck) != 0; }
+
 // ---- the game's prompt: "pick up the rock"
 static struct { Half half; char word[5]; } called[32];
 static int calls = 0;
