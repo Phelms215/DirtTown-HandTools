@@ -93,7 +93,9 @@ void Tick(int carried) {
     if (game::Carried(site) >= 0) memcpy(&grip, &mine, sizeof grip);
 }
 void Draw(int carried) {
-    for (size_t i = 0; i < game::Rocks(site); i++)
+    static std::vector<size_t> pieces;                             // looked for once a frame, not once for each tool there is
+    game::Pieces(site, &pieces);
+    for (const size_t i : pieces)
         for (Tool& t : all) {
             Pose p;
             if (!game::IsPiece(site, i, Size(t.t.half))) continue;

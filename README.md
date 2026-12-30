@@ -9,7 +9,7 @@ centimetres. Other mods can bring hand tools of their own: see [the SDK](docs/sd
 
 ## Install
 1. Install the Dirt Town Mod Loader 4.0 or newer, by veilednet.
-2. Download `HandTools-0.1.1.zip` from [Releases](https://github.com/Phelms215/DirtTown-HandTools/releases). Put it in the game's `mods` folder as it is, or unpack it there. It needs no other mod.
+2. Download `HandTools-0.1.2.zip` from [Releases](https://github.com/Phelms215/DirtTown-HandTools/releases). Put it in the game's `mods` folder as it is, or unpack it there. It needs no other mod.
 3. Start the game. The shovel and the wheelbarrow are at the station, on the **Attachments** page. They cost nothing.
 
 If a mod manager puts links in the `mods` folder instead of real files, the loader refuses the two tools. Put the zip there by hand then.

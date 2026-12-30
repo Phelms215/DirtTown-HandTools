@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 struct Pose { float x[4], y[4], z[4], pad[4]; double at[4]; };     // the game's own layout: left, up, forward, place
 static_assert(sizeof(Pose) == 0x60);
@@ -41,6 +42,7 @@ struct Half { float x, y, z; };
 struct Grip { float turn[4], hand[2][4], palm[2][4]; };            // how the piece in the arms is held, in its own frame
 bool AddPiece(uintptr_t site, const Half& half, float kg, const double at[3], float yaw);
 bool IsPiece(uintptr_t site, size_t i, const Half& half);
+void Pieces(uintptr_t site, std::vector<size_t>* out);              // all that are ours or another tool's: a handful among ten thousand rocks
 void CallPiece(const Half& half, const char* four_letters);        // what the game's prompt says in place of "rock"
 size_t Rocks(uintptr_t site);
 bool RockAt(uintptr_t site, size_t i, Pose* out);

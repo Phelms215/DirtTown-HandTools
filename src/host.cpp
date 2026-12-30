@@ -110,7 +110,9 @@ void PutLoose(const game::Half& half, float kg, const double at[3], double yaw) 
 void PutWaiting() { std::erase_if(waiting, Try); }
 int Find(const game::Half& half, const double at[3], double within) {
     int best = -1;
-    for (size_t i = 0; i < game::Rocks(site); i++) {
+    std::vector<size_t> pieces;
+    game::Pieces(site, &pieces);
+    for (const size_t i : pieces) {
         Pose p;
         if (!game::IsPiece(site, i, half) || !game::RockAt(site, i, &p)) continue;
         const double d = std::hypot(p.at[0] - at[0], p.at[2] - at[2]);

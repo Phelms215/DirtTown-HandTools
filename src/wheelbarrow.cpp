@@ -111,8 +111,9 @@ const Barrow* Over(double x, double z) {
 static void See() {                                                // which loose piece is which barrow
     std::vector<Pose> pieces;
     std::vector<Point> there, known;
-    std::vector<size_t> which;                                     // of all: those that stand about
-    for (size_t i = 0; i < game::Rocks(site); i++)
+    std::vector<size_t> which, ours;                               // of all: those that stand about
+    game::Pieces(site, &ours);
+    for (const size_t i : ours)
         if (Pose p; game::IsPiece(site, i, Size(SIZE)) && game::RockAt(site, i, &p)) { pieces.push_back(p); there.push_back(Of(p.at)); }
     for (size_t i = 0; i < all.size(); i++) if (!all[i].held) { known.push_back(all[i].at); which.push_back(i); }
     const std::vector<int> found = hand::Match(there, known, 1.5);
@@ -447,7 +448,9 @@ static void DrawOne(const Pose& at, const hand::Load& load, double roll) {
 }
 void Draw(int carried) {
     const Barrow* pushed = Get(push.id);
-    for (size_t i = 0; i < game::Rocks(site); i++) {
+    static std::vector<size_t> pieces;
+    game::Pieces(site, &pieces);
+    for (const size_t i : pieces) {
         Pose p;
         if (game::IsPiece(site, i, Size(SIZE)) && game::RockAt(site, i, &p)) {
             const Barrow* b = nullptr;
