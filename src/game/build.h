@@ -34,6 +34,7 @@ struct GameBuild {
     uint32_t view;                                                // what the game takes for the eyes: a byte that it is known, at +8 where (4 doubles), at +0x28 which way (4 floats)
     Routine rock_make, rock_remove, rock_drop, body_at, lift_choose, lift;
     Call prompt; Routine prompt_fn;                               // writes "F  pick up the rock"
+    uint32_t choice_asked[4];                                     // where lift_choose is called: for the prompt, the lift, the key and the picture
     Call stuck; Routine stuck_fn;                                 // is a piece in the ground, and with how many newtons it holds it. Asked before it is lifted
 
     // machines
@@ -70,6 +71,7 @@ inline const GameBuild kBuilds[] = {
       { 0xE10170, "4157415641554154555756534881ec38" },
       { 0xE112C0, "41564154555756534881ec78010000c5" },
       { 0x128ABBE, 0xE119B0 }, { 0xE119B0, "41565756534883ec384889cb4889d64c" },
+      { 0xE11B30, 0xE1134E, 0x124E807, 0x1164EB0 },
       { 0xE1117A, 0x10680C0 }, { 0x10680C0, "4157415641554154555756534881ec28" },
 
       30,

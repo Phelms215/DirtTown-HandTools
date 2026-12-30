@@ -41,7 +41,7 @@ static void Tick(uintptr_t s) {
     }
     if (!site) return;
     ticks++;
-    ml->PlayerPos(site, me);
+    ml->PlayerPos(site, me); game::Stands(me);
     Keys();
     if (ticks < SETTLED) return;
     if (ticks == SETTLED) barrows::Start();

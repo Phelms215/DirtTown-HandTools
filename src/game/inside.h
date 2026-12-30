@@ -15,5 +15,6 @@ template <class F> F Fn(const Routine& r) { return reinterpret_cast<F>(ml->game 
 
 constexpr size_t MATERIAL = 0x178, ROCK = 0x480, POSE = 0x160;
 bool HookPrompt();                                                 // in loose.cpp
+bool HookChoice();                                                 // a tool before one is in reach
 bool HookStuck();                                                   // what settled into loose ground can be lifted
 }

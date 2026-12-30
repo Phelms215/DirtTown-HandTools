@@ -177,6 +177,54 @@ bool LiftThis(uintptr_t site, size_t i, const double me[3]) {
     return Carried(site) == (int)i;
 }
 
+// The game measures from the camera, and only as far as the hands get without a step. A tool that stands up keeps one farther off than that
+// with its own body, and nothing could be picked up. So when the game finds nothing, it is asked again for the tool before one, with a longer reach
+using Choose = uintptr_t (*)(uintptr_t, void*, const char**);
+static Choose orig_choose[4];
+static double stands[3];
+void Stands(const double me[3]) { memcpy(stands, me, sizeof stands); }
+static int Before(uintptr_t site) {                                // the tool one most likely means
+    constexpr double ARM = 1.35;
+    static std::vector<size_t> pieces;
+    float heading, yaw, pitch;
+    if (!Look(site, &heading, &yaw, &pitch)) return -1;
+    Pieces(site, &pieces);
+    int best = -1;
+    double least = 1e9;
+    for (const size_t i : pieces) {
+        Pose p;
+        if (!RockAt(site, i, &p)) continue;
+        const double x = p.at[0] - stands[0], z = p.at[2] - stands[2], far_ = std::hypot(x, z);
+        if (far_ > ARM || std::fabs(p.at[1] - stands[1]) > 1.6) continue;
+        const double ahead = far_ < .3 ? 1 : (x * -std::sin(yaw + 3.14159265) + z * std::cos(yaw + 3.14159265)) / far_;      // 1: right where one looks
+        if (ahead < .3) continue;
+        if (const double d = far_ + 1.5 * (1 - ahead); d < least) { least = d; best = (int)i; }
+    }
+    return best;
+}
+static uintptr_t Longer(Choose ask, uintptr_t site, void* out, const char** why) {
+    constexpr float REACH = 1.5;
+    if (const uintptr_t r = ask(site, out, why)) return r;
+    if (Carried(site) >= 0) return 0;
+    const int i = Before(site);
+    Eyes now;
+    if (i < 0 || !Toward(site, (size_t)i, stands, &now)) return 0;
+    const Eyes was = See(site);
+    float& reach = At<float>(site + B->hold);
+    const float had = reach;
+    Turn(site, now); reach = std::fmax(had, REACH);
+    const uintptr_t r = ask(site, out, why);
+    Turn(site, was); reach = had;
+    return r == Rock(site, (size_t)i) ? r : 0;
+}
+template <int I> static uintptr_t Asked(uintptr_t site, void* out, const char** why) { return Longer(orig_choose[I], site, out, why); }
+bool HookChoice() {
+    static Choose const ours[] = { Asked<0>, Asked<1>, Asked<2>, Asked<3> };
+    bool all = true;
+    for (int i = 0; i < 4; i++) all &= ml->HookCall(mod, B->choice_asked[i], B->lift_choose.rva, (void*)ours[i], (void**)&orig_choose[i]) != 0;
+    return all;
+}
+
 const char* WhyNoLift(uintptr_t site) {                             // the game's own word for it, such as "lift_under_way"
     const char* why = "nothing in reach";
     __try { if (B) Fn<uintptr_t (*)(uintptr_t, void*, const char**)>(B->lift_choose)(site, nullptr, &why); } __except (EXCEPTION_EXECUTE_HANDLER) { why = "asking failed"; }
@@ -220,7 +268,7 @@ static void Reword(Text* t, uintptr_t site) {
         const int in_arms = Carried(site);
         const char* why;
         const auto choose = Fn<uintptr_t (*)(uintptr_t, void*, const char**)>(B->lift_choose);
-        const uintptr_t r = in_arms >= 0 ? Rock(site, (size_t)in_arms) : choose(site, nullptr, &why);
+        const uintptr_t r = in_arms >= 0 ? Rock(site, (size_t)in_arms) : Longer(choose, site, nullptr, &why);
         for (const Called& c : called) if (Ours(r, c.half)) {
             if (char* at = (char*)strstr(t->p, "the rock")) memcpy(at + 4, c.word, 4);
             return;

@@ -40,6 +40,7 @@ bool Init(const MLApi* api, const char* name, void (*on_draw)(uintptr_t)) {
         return Off("off: %s could not be hooked", "the drawing call");
     B = b;
     if (!HookPrompt()) ml->Log(mod, "the game's own prompt goes on calling the tools rocks");
+    if (!HookChoice()) ml->Log(mod, "a tool can only be picked up from right beside it");
     if (!HookStuck()) ml->Log(mod, "what settled into loose ground can't be picked up");
     return true;
 }
