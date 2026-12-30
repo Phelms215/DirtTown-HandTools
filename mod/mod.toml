@@ -1,5 +1,5 @@
 name = "Hand Tools"
-version = "0.1.0"
+version = "0.1.1"
 author = "Phelms215"
 description = "A shovel that digs the real ground, and a wheelbarrow to move it in. Other mods can add hand tools of their own."
 loader = "4.0"

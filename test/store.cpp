@@ -84,6 +84,20 @@ int main() {
         Store t;
         CHECK(t.Open(home, "valley.toml", "").empty());
     }
+    {   // nor does its first save, made while the game closes, find what a deleted one of that name left. Nothing was ever loaded in it
+        Saved(a);
+        Store s;
+        s.Open(home, "valley.toml", a);
+        s.Put({ One(1, "clay", .03) });
+        s.Close();
+        Store t;
+        t.Open(home, "valley.toml", "");
+        t.Close();
+        fs::last_write_time(home + "/loads/new-valley.toml.toml", fs::last_write_time(home + "/loads/valley.toml") + std::chrono::minutes(1));
+        fs::last_write_time(a, fs::last_write_time(home + "/loads/valley.toml") + std::chrono::minutes(2));
+        Store u;
+        CHECK(u.Open(home, "valley.toml", a).empty());
+    }
     {   // damaged files: the copy before it is used. When all are damaged it says so, puts them aside and goes on
         const std::string f = home + "/loads/valley.toml";
         Store s;
