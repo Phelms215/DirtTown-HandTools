@@ -118,15 +118,17 @@ int Find(const game::Half& half, const double at[3], double within) {
     }
     return best;
 }
-// The game lifts only what is before one's chest, and does not say which way that is. So all ways round are tried, at two heights
+// The game lifts only what is before one's chest, and does not say which way that is. So all ways round are tried, at two heights,
+// and at two more that go with the eyes: who looks steeply up or down reaches up or down
 bool TakeUp(const game::Half& half, float kg, const float* toward) {
     constexpr double PI = 3.14159265358979;
     float heading, yaw, pitch;
     if (!site || !game::Look(site, &heading, &yaw, &pitch) || game::Carried(site) >= 0) return false;
-    for (int k = 0; k < 24; k++) {
+    const double lean = std::sin(std::clamp((double)std::fabs(pitch), 0., 1.4)), high[6] = { .1, -.4, .1 + .4 * lean, .1 + .8 * lean, -.1 - .4 * lean, .1 + 1.2 * lean };
+    for (int k = 0; k < 72; k++) {
         const int side = (k % 12 + 1) / 2 * (k % 2 ? 1 : -1);
         const double t = (toward ? *toward : -yaw - PI) + side * PI / 6;
-        const double at[3] = { me[0] + std::sin(t) * .6, me[1] + (k < 12 ? .1 : -.4), me[2] + std::cos(t) * .6 };
+        const double at[3] = { me[0] + std::sin(t) * .6, me[1] + high[k / 12], me[2] + std::cos(t) * .6 };
         if (!game::AddPiece(site, half, kg, at, 0)) continue;
         const size_t last = game::Rocks(site) - 1;
         if (game::LiftThis(site, last)) return true;
