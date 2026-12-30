@@ -131,8 +131,27 @@ bool RemoveRock(uintptr_t site, size_t i) {
 static void Lift(uintptr_t site) {                                 // as the player's own key does
     __try { Fn<void (*)(uintptr_t)>(B->lift)(site); } __except (EXCEPTION_EXECUTE_HANDLER) { ml->Log(mod, "lifting failed"); }
 }
-// The game takes what is nearest to the chest and passes over what is too heavy. For this one call everything else is.
-bool LiftThis(uintptr_t site, size_t i) {
+// The game takes what is nearest to the chest and in the middle of the picture, and passes over what is too heavy. The camera stands behind the
+// player: who looks up steeply has his own hands at the edge of the picture. So for this one call he looks from his eyes at the piece, and
+// everything else is too heavy.
+struct Eyes { uint8_t known; double at[4]; float to[4]; };
+static Eyes See(uintptr_t site) {
+    const uintptr_t v = site + B->view;
+    Eyes e; e.known = At<uint8_t>(v); memcpy(e.at, (void*)(v + 8), 32); memcpy(e.to, (void*)(v + 0x28), 16);
+    return e;
+}
+static void Turn(uintptr_t site, const Eyes& e) { const uintptr_t v = site + B->view; memcpy((void*)(v + 8), e.at, 32); memcpy((void*)(v + 0x28), e.to, 16); At<uint8_t>(v) = e.known; }
+static bool Toward(uintptr_t site, size_t i, const double me[3], Eyes* e) {
+    Pose p;
+    if (!RockAt(site, i, &p)) return false;
+    *e = { 1, { me[0], me[1] + .5, me[2], me[2] }, {} };
+    const double d[3] = { p.at[0] - e->at[0], p.at[1] - e->at[1], p.at[2] - e->at[2] }, l = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    if (l < .05) return false;
+    for (int k = 0; k < 3; k++) e->to[k] = (float)(d[k] / l);
+    e->to[3] = e->to[2];
+    return true;
+}
+bool LiftThis(uintptr_t site, size_t i, const double me[3]) {
     if (!B || !Rock(site, i) || Carried(site) >= 0) return false;
     const size_t n = Rocks(site);
     const uintptr_t first = Rock(site, 0);
@@ -142,10 +161,20 @@ bool LiftThis(uintptr_t site, size_t i) {
         kg[k] = w;
         if (k != i) w = 1e30f;
     }
+    const Eyes was = See(site);
+    Eyes now;
+    if (Toward(site, i, me, &now)) Turn(site, now);
     Lift(site);
+    Turn(site, was);
     if (Rocks(site) == n && Rock(site, 0) == first) for (size_t k = 0; k < n; k++) At<float>(first + k * ROCK + 0x28) = kg[k];
     else ml->Log(mod, "the loose pieces moved while one was lifted");
     return Carried(site) == (int)i;
+}
+
+const char* WhyNoLift(uintptr_t site) {                             // the game's own word for it, such as "lift_under_way"
+    const char* why = "nothing in reach";
+    __try { if (B) Fn<uintptr_t (*)(uintptr_t, void*, const char**)>(B->lift_choose)(site, nullptr, &why); } __except (EXCEPTION_EXECUTE_HANDLER) { why = "asking failed"; }
+    return why ? why : "";
 }
 
 // ---- a thin piece that settled a little into gravel is held by thousands of newtons in the game's count, and it lifts nothing that is held

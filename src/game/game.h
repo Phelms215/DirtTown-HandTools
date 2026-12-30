@@ -47,7 +47,8 @@ bool RockAt(uintptr_t site, size_t i, Pose* out);
 bool RockHalf(uintptr_t site, size_t i, Half* out);                // of any rock
 bool RemoveRock(uintptr_t site, size_t i);                         // let go of first, when it is carried
 int Carried(uintptr_t site);                                       // the one in the player's arms, or -1
-bool LiftThis(uintptr_t site, size_t i);                           // that one and no other, if it is in reach
+bool LiftThis(uintptr_t site, size_t i, const double me[3]);                           // that one and no other, if it is in reach
+const char* WhyNoLift(uintptr_t site);                             // why nothing can be lifted now
 Grip& HeldBy(uintptr_t site);
 void HandsOnIt(uintptr_t site);                                    // the hands go to the points of the grip, not to the outside of the piece's box
 void HoldOn(uintptr_t site, bool on);                              // on: the piece just lifted stays in the hands when one walks off at once, or when something keeps it off them
