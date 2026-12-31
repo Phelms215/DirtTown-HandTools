@@ -3,6 +3,7 @@
 //   draw.cpp      loading models and drawing them in the world
 //   ground.cpp    reading and changing the ground
 //   loose.cpp     things one lifts, drops and hauls
+//   trees.cpp     trees and logs
 //   machines.cpp  what stands on the site
 #pragma once
 #include "../../third_party/modloader/modloader.h"
@@ -55,6 +56,34 @@ void Stands(const double me[3]);                                   // where the 
 Grip& HeldBy(uintptr_t site);
 void HandsOnIt(uintptr_t site);                                    // the hands go to the points of the grip, not to the outside of the piece's box
 void HoldOn(uintptr_t site, bool on);                              // on: the piece just lifted stays in the hands when one walks off at once, or when something keeps it off them
+
+// ---- trees and logs. A felled tree without its limbs is a log, and each piece of it is one of its own: the game weighs, moves and saves them
+struct Tree {
+    char kind[24];                                                 // the game's name: "pine"
+    int id;                                                        // pieces of one tree have the same
+    bool standing, bare;                                           // on its roots; without its limbs
+    float low, high, whole;                                        // which part of the trunk it is, and how long that was up to where it forks, in metres from the foot
+    float tall, middle;                                            // the tree with its crown; how far up it `at` is
+    double up[3];                                                  // which way it points
+    double at[3];                                                  // its foot while it stands, the middle of the whole tree when it does not
+    double foot[2], ground;                                        // where it stood: all pieces of one tree have the same
+};
+struct Trunk { double a[3], b[3]; float ra, rb, low, high; };      // a stretch of it. low and high: how far up the tree
+bool KnowsTrees();
+size_t Trees(uintptr_t site);
+bool TreeAt(uintptr_t site, size_t i, Tree* out);
+void NearTrees(uintptr_t site, const double at[3], double within, std::vector<size_t>* out);
+bool TrunkOf(uintptr_t site, size_t i, std::vector<Trunk>* out);
+bool CutTrunk(uintptr_t site, size_t i, float up);                 // in two, so far up the tree
+bool ShedLimbs(uintptr_t site, size_t i);                          // of one that lies
+bool CutStanding(uintptr_t site, size_t i, float up, float gap, size_t* top);      // the stump has to be held. top: what was above, with its limbs on, loose on the stump
+struct Limb { float base, tip; bool on; };                         // how far up the tree it begins, and where its far end was before anything bent it
+bool LimbsOf(uintptr_t site, const double foot[2], std::vector<Limb>* out);      // of a tree that lies, as they are drawn. false: it is out of view
+int DropLimbs(uintptr_t site, const double foot[2], uint64_t which);             // a bit for each. The number that was still on
+bool Lies(uintptr_t site, size_t i, Pose* at, double middle[3]);   // middle: of its weight
+bool Hold(uintptr_t site, size_t i, bool on);                      // on: nothing moves it, until this is off again
+bool Swing(uintptr_t site, size_t i, const double speed[3], const double spin[3]);
+bool ClearTree(uintptr_t site, size_t i);                          // it goes to splinters. The others may get other numbers
 
 // ---- machines
 size_t Machines(uintptr_t site);

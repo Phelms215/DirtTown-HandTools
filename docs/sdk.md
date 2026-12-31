@@ -22,7 +22,7 @@ static void Tick(uintptr_t site) {
 }
 ```
 Call `HandToolsBind()` from your first tick, not from `DllMain`: then it does not matter which mod loads first. If your mod cannot do without
-Hand Tools, name it in the `requires` of your `mod.toml`.
+Hand Tools, name it in the `requires` of your `mod.toml`: `requires = ["dirttown_hand_tools"]`.
 
 Call everything from the game's main thread: your tick, or one of the callbacks. In multiplayer Hand Tools does nothing, and every call that takes
 a `site` returns 0. If one of your callbacks crashes it is not called again until the game is started again, and the log says so.

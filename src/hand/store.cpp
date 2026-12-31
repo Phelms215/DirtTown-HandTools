@@ -3,6 +3,8 @@
 #include "file.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 
@@ -33,11 +35,30 @@ static void Add(Data& d, const char* section, const std::vector<Kept>& all) {
         if (k.load.set) t.Set("set", true);
     }
 }
+static void Add(Data& d, const char* section, const std::vector<Stripped>& all) {
+    char s[20];
+    for (const Stripped& t : all) {
+        snprintf(s, sizeof s, "%llx", (unsigned long long)t.gone);
+        Table& e = d.Add(section).Set("foot", Array{ t.foot[0], t.foot[1] }).Set("limbs", std::string(s));
+        if (t.stump) e.Set("stump", true);
+    }
+}
+static std::vector<Stripped> AllTrees(const Data& d, const char* section) {
+    std::vector<Stripped> v;
+    for (const Table* t : d.All(section)) {
+        const std::vector<double> at = t->Numbers("foot");
+        const uint64_t gone = strtoull(t->Text("limbs").c_str(), nullptr, 16);
+        if (at.size() == 2 && std::isfinite(at[0] + at[1]) && (gone || t->Flag("stump"))) v.push_back({ { at[0], at[1] }, gone, t->Flag("stump") });
+    }
+    return v;
+}
 std::string Print(const Book& b) {
     Data d;
     d.top.Set("format", 1).Set("stamp", b.stamp);
     Add(d, "barrow", b.now);
     Add(d, "saved", b.saved);
+    Add(d, "stripped", b.trees);
+    Add(d, "stripped_saved", b.trees_saved);
     return Write(d);
 }
 static std::vector<Kept> All(const Data& d, const char* section) {      // one that makes no sense is left out
@@ -65,6 +86,7 @@ bool Read(const std::string& text, Book* out, std::string* why) {
     if (!Parse(text, &d, why)) return false;
     if (d.top.Number("format") != 1) { *why = "it is of a newer version"; return false; }
     out->stamp = d.top.Text("stamp"); out->now = All(d, "barrow"); out->saved = All(d, "saved");
+    out->trees = AllTrees(d, "stripped"); out->trees_saved = AllTrees(d, "stripped_saved");
     return true;
 }
 
@@ -95,12 +117,15 @@ std::vector<Kept> Store::Open(const std::string& h, const std::string& m, const 
     std::string text, from, why;
     Book read;
     if (LoadSafely(file, &text, &from)) {
-        if (Read(text, &read, &why)) book.now = !first && read.stamp == stamp ? read.saved : read.now;
+        if (Read(text, &read, &why)) {
+            const bool as_saved = !first && read.stamp == stamp;
+            book.now = as_saved ? read.saved : read.now; book.trees = as_saved ? read.trees_saved : read.trees;
+        }
         else trouble = "what lay in the wheelbarrows could not be read: " + why;
     } else if (There(file)) trouble = "the file of what lies in the wheelbarrows is damaged, and so are its copies";
     if (!trouble.empty()) Aside(file);
     if (first) left = fresh;
-    book.saved = book.now;
+    book.saved = book.now; book.trees_saved = book.trees;
     const std::string said = trouble;
     Write();
     if (!said.empty()) trouble = said;
@@ -124,12 +149,17 @@ void Store::Put(const std::vector<Kept>& now) {
     if (holds && ++waited < 20) return;                            // it is being pushed along
     Write();
 }
+void Store::PutTrees(const std::vector<Stripped>& now) {
+    if (!open || now == book.trees) return;
+    book.trees = now;
+    Write();
+}
 void Store::Look(const std::string& s) {
     if (!open || s.empty()) return;
     const std::string t = Stamp(s);
     if (s == save && t == stamp) return;
     if (save.empty()) left = NewFile();
-    save = s; stamp = t; book.saved = book.now;
+    save = s; stamp = t; book.saved = book.now; book.trees_saved = book.trees;
     Write();
 }
 void Store::Again() { if (failed) Write(); }

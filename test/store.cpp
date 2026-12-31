@@ -65,6 +65,17 @@ int main() {
         CHECK(std::fabs(x.Open(home, "valley.toml", b)[0].load.m3 - .02) < 1e-9);
         CHECK(x.trouble.empty());
     }
+    {   // which limbs were taken off which tree goes the same way
+        const std::string c = (ROOT / "saves/wood.save").string();
+        Saved(c);
+        Store s; s.Open(home, "wood.toml", c); CHECK(s.Trees().empty());
+        s.PutTrees({ { { 12.5, -7 }, 5 } }); Saved(c); s.Look(c);
+        s.PutTrees({ { { 12.5, -7 }, 0xFFFFFFFFFFFFFFFFull }, { { 1, 2 }, 3 } }); CHECK(s.Trees().size() == 2); s.Close();
+        Store t; t.Open(home, "wood.toml", c);                     // it was left without saving
+        CHECK(t.Trees().size() == 1 && t.Trees()[0].gone == 5 && t.Trees()[0].foot[0] == 12.5 && t.Trees()[0].foot[1] == -7);
+        t.PutTrees({ { { 12.5, -7 }, 0xFFFFFFFFFFFFFFFFull }, { { 3, 4 }, 0, true }, { { 5, 6 }, 0 } }); Saved(c); t.Close();
+        Store u; u.Open(home, "wood.toml", c); CHECK(u.Trees().size() == 2 && u.Trees()[0].gone == 0xFFFFFFFFFFFFFFFFull && !u.Trees()[0].stump && u.Trees()[1].stump && u.Trees()[1].foot[1] == 4);
+    }
     {   // the first save of a new map is made while it closes, under the name of a game that is gone
         Store s;
         s.Open(home, "valley.toml", "");

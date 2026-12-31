@@ -1,5 +1,6 @@
-// Hand Tools: a shovel that takes up and lays down the real ground, and a wheelbarrow to move it in
+// Hand Tools: a shovel that takes up and lays down the real ground, a wheelbarrow to move it in, and a chainsaw
 #include "api.h"
+#include "chainsaw.h"
 #include "host.h"
 #include "shovel.h"
 #include "tools.h"
@@ -7,6 +8,9 @@
 #include "off.h"
 #include "game/build.h"
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <string>
 #include <windows.h>
 
 using namespace host;
@@ -16,8 +20,26 @@ static void OpenMap(uintptr_t s, const std::string& file, const std::string& sav
     const std::vector<hand::Kept> kept = Open(s, file.substr(file.find_last_of("/\\") + 1), save);
     tools::Open();
     shovel::Open();
+    chainsaw::Open();
     barrows::Open(kept);
     if (!store.trouble.empty()) { ml->Log(MOD, "%s", store.trouble.c_str()); store.trouble.clear(); }
+}
+// Up to 0.1.3 our folder was mods/hand_tools. With both in, every key would work twice
+static bool OldOne(const std::filesystem::path& in) {
+    std::error_code e;
+    if (!std::filesystem::exists(in / "hand_tools" / "hand_tools.dll", e)) return false;
+    std::ifstream f(in / "hand_tools" / "mod.toml");
+    for (std::string line; std::getline(f, line);) if (line.starts_with("author") && line.find("\"Phelms215\"") != std::string::npos) return true;
+    return false;
+}
+static bool OldOneIsIn() {
+    std::error_code e;
+    std::filesystem::path mods = std::filesystem::path(std::u8string(folder.begin(), folder.end())).parent_path().parent_path();
+    if (mods.parent_path().filename() == ".unpacked") mods = mods.parent_path().parent_path();         // we came as a zip
+    if (OldOne(mods)) return true;
+    for (const auto& d : std::filesystem::directory_iterator(mods / ".unpacked", e))
+        if (std::filesystem::exists(mods / (d.path().filename().native() + L".zip"), e) && OldOne(d.path())) return true;
+    return false;
 }
 static void Tick(uintptr_t s) {
     static uintptr_t was = 0;
@@ -52,6 +74,7 @@ static void Tick(uintptr_t s) {
     const bool foot = game::Look(site, &heading, &yaw, &look);
     const int carried = foot ? game::Carried(site) : -1;
     tools::Tick(carried);
+    chainsaw::Tick();
     barrows::Tick(foot, foot ? game::Carried(site) : -1);          // asked again: a tool may have changed it
     if (ticks % 15 == 0) { tools::Unpack(); PutWaiting(); store.Put(barrows::Kept()); }
     if (ticks % 60 == 0 && game::SiteFiles(s, &f, &save, &title)) store.Look(save);
@@ -83,8 +106,14 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID) {
     folder = u;
     for (char& c : folder) if (c == '\\') c = '/';
     ml = api;
+    if (OldOneIsIn()) {
+        api->Log(MOD, "off: the older Hand Tools is still in the mods folder: HandTools-0.1.x.zip or hand_tools. Take it out and start the game again");
+        off::Say(api, MOD, "Hand Tools", true);
+        return TRUE;
+    }
     if (!game::Init(api, MOD, Draw)) { off::Say(api, MOD, "Hand Tools", FindBuild(api->game_id)); return TRUE; }
     shovel::Join();
+    chainsaw::Join();
     barrows::Join();
     if (!ml->Subscribe(MOD, ML_TICK, (void*)&Tick)) { ml->Log(MOD, "off: the loader does not call it"); return TRUE; }
     on = true;

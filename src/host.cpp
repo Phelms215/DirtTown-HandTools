@@ -9,7 +9,8 @@
 
 namespace fs = std::filesystem;
 namespace host {
-const char* const MOD = "hand_tools";
+const char* const MOD = "dirttown_hand_tools";
+static const char* const DATA = "hand_tools";                     // the saves keep the name they always had
 const MLApi* ml = nullptr;
 std::string folder;
 uintptr_t site = 0;
@@ -51,7 +52,7 @@ static std::string Profile() {                                     // while no s
         const std::string n = S(d.path().filename());
         if (!d.is_directory(e) || n.empty() || n.find_first_not_of("0123456789") != std::string::npos) continue;
         const auto t = fs::last_write_time(d.path(), e);
-        if (best.empty() || t > last) { last = t; best = S(d.path() / MOD); }
+        if (best.empty() || t > last) { last = t; best = S(d.path() / DATA); }
     }
     return best;
 }
@@ -61,7 +62,7 @@ std::vector<hand::Kept> Open(uintptr_t s, const std::string& map, const std::str
     ground.cell = game::CellSize(site);
     if (!(ground.cell > 0)) ground.cell = .25f;
     for (int i = 0; i < hand::KIND_COUNT; i++) ground.number[i] = game::Material(site, hand::KINDS[i].name);
-    const std::string home = save.empty() ? Profile() : S(P(save).parent_path().parent_path() / MOD);
+    const std::string home = save.empty() ? Profile() : S(P(save).parent_path().parent_path() / DATA);
     store.Close();
     if (home.empty()) ml->Log(MOD, "the player's folder was not found: what lies in the wheelbarrows is not saved");
     return store.Open(home, map, save);

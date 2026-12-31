@@ -1,5 +1,5 @@
 """Makes the models and the store items. usage: models.py <mod folder> <folder of the SDK example>
-hand_tools_models/ gets what the mod draws, official/hand_tools/ the two items for the game's own store. Metres, +x left, +y up, +z forward."""
+hand_tools_models/ gets what the mod draws, official/hand_tools/ the items for the game's own store. Metres, +x left, +y up, +z forward."""
 import math, os, sys
 import numpy as np
 from meshkit import Part, write_mesh
@@ -70,6 +70,38 @@ def load(p, col):
 def ring(p):                                                         # where the shovel is aimed
     at = [V(.24 * math.cos(t), 0, .24 * math.sin(t)) for t in (i * math.pi / 10 for i in range(21))]
     for a, b in zip(at, at[1:]): p.tube(a, b, .010, (90, 225, 255), 5)
+ORANGE, GREY, PALE = (232, 96, 22), (92, 95, 100), (222, 188, 128)
+def chainsaw(p, up=0):
+    """Along z, the bar ahead, its middle at 0: 96 cm from the handle behind to the nose of the bar."""
+    v = lambda x, y, z: V(x, y + up, z)
+    p.cbox(v(0, -.015, -.17), (.075, .070, .125), ORANGE, .025, 2); p.cbox(v(0, .062, -.185), (.055, .022, .085), ORANGE, .018, 2)      # engine, and the cover over it
+    p.box(v(0, -.088, -.17), (.070, .008, .115), DARK)                                                                                # what it stands on
+    p.tube(v(.074, -.012, -.185), v(.092, -.012, -.185), .055, DARK, 18); p.tube(v(.092, -.012, -.185), v(.096, -.012, -.185), .040, GREY, 14)      # the starter
+    p.box(v(.099, .030, -.185), (.006, .009, .022), BLACK)
+    p.cbox(v(-.088, -.020, -.10), (.014, .048, .075), DARK, .012, 0)                                                                  # over the clutch
+    for z in (-.125, -.085): p.tube(v(-.101, -.015, z), v(-.108, -.015, z), .008, STEEL, 6)
+    p.box(v(.045, -.030, -.040), (.028, .028, .010), GREY)                                                                           # the exhaust
+    bow = [v(.094, -.05, -.13), v(.098, .07, -.13), v(.070, .125, -.13), v(-.060, .125, -.13), v(-.092, .09, -.13), v(-.094, -.02, -.13)]
+    for a, b in zip(bow, bow[1:]): p.tube(a, b, .013, BLACK, 10)
+    p.convex([[v(-.07, .085, -.055), v(.07, .085, -.055), v(.06, .165, -.040), v(-.06, .165, -.040)], [v(-.07, .085, -.065), v(.07, .085, -.065), v(.06, .165, -.050), v(-.06, .165, -.050)]] +
+        [[a, b, d, c] for a, b, c, d in ((v(-.07, .085, -.055), v(.07, .085, -.055), v(-.07, .085, -.065), v(.07, .085, -.065)), (v(-.06, .165, -.040), v(.06, .165, -.040), v(-.06, .165, -.050), v(.06, .165, -.050)),
+        (v(-.07, .085, -.055), v(-.06, .165, -.040), v(-.07, .085, -.065), v(-.06, .165, -.050)), (v(.07, .085, -.055), v(.06, .165, -.040), v(.07, .085, -.065), v(.06, .165, -.050)))], BLACK)      # the guard before the hand
+    for a, b, r in ((v(0, .045, -.27), v(0, .050, -.44), .017), (v(0, .050, -.44), v(0, -.03, -.47), .016), (v(0, -.03, -.47), v(0, -.065, -.27), .013)): p.tube(a, b, r, BLACK, 10)
+    p.box(v(0, .022, -.35), (.006, .014, .012), DARK)                                                                                # the trigger
+    p.tube(v(.03, .070, -.265), v(.03, .092, -.265), .017, BLACK, 12)
+    x = -.078                                                                                                                         # the bar, and the chain round it
+    side = [(-.04, -.036), (.40, -.030), (.445, -.022), (.468, 0), (.445, .022), (.40, .030), (-.04, .036)]
+    L, Q = [v(x - .003, y - .012, z) for z, y in side], [v(x + .003, y - .012, z) for z, y in side]
+    p.convex([L, Q] + [[L[i], L[(i + 1) % 7], Q[(i + 1) % 7], Q[i]] for i in range(7)], STEEL)
+    for (z0, y0), (z1, y1) in zip(side, side[1:]):
+        p.tube(v(x, y0 - .012, z0), v(x, y1 - .012, z1), .005, DARK, 6)
+        n = max(1, round(math.hypot(z1 - z0, y1 - y0) / .032))
+        for i in range(n):
+            k = (i + .5) / n; z, y = z0 + (z1 - z0) * k, y0 + (y1 - y0) * k
+            p.box(v(x + (.003 if i % 2 else -.003), y * 1.16 - .012, z), (.004, .005, .008), GREY)
+def cut(p):                                                          # round a trunk of 1 m to the middle, where it will be cut
+    at = [V(1.05 * math.cos(t), 0, 1.05 * math.sin(t)) for t in (i * math.pi / 12 for i in range(25))]
+    for a, b in zip(at, at[1:]): p.tube(a, b, .012, (255, 196, 40), 5)
 def lump(p):                                                         # a broken piece of concrete, 24 x 20 x 34 cm
     low = [V(-.10, -.10, -.15), V(.11, -.10, -.13), V(.10, -.10, .15), V(-.11, -.10, .12)]
     top = [V(-.07, .08, -.13), V(.08, .10, -.15), V(.11, .06, .11), V(-.06, .09, .16)]
@@ -119,7 +151,7 @@ MOD = '''format = 2
 id = "hand_tools"
 name = "Hand Tools"
 author = "Phelms215"
-version = 1
+version = 2
 '''
 
 def main(mod, example):
@@ -129,6 +161,9 @@ def main(mod, example):
         p = Part('body'); shape(p, *a); return write_mesh(os.path.join(folder, name + '.mesh'), [p])
     save(models, 'shovel', shovel); save(models, 'barrow', barrow); save(models, 'barrow_wheel', wheel)
     save(models, 'aim', ring); save(models, 'lump', lump); save(models, 'load_concrete', load, (138, 139, 138))
+    save(models, 'chainsaw', chainsaw); save(models, 'cut', cut)
+    save(models, 'chip', lambda p: p.box((0, 0, 0), (.011, .003, .007), PALE))
+    save(models, 'leaf', lambda p: p.convex([[V(0, 0, -.035), V(.018, .004, 0), V(0, 0, .035), V(-.018, .004, 0)], [V(0, -.003, -.035), V(.018, .001, 0), V(0, -.003, .035), V(-.018, .001, 0)]], (74, 138, 52)))
     save(models, 'nothing', lambda p: p.box((0, 0, 0), (.0005,) * 3, DARK))
     for name, c in SOIL.items():
         color = tuple(int(255 * v) for v in c)
@@ -142,6 +177,7 @@ def main(mod, example):
         with open(os.path.join(store, name + '.toml'), 'w') as f: f.write(ITEM.format(name=name, title=title, **k))
     item('hand_tools_shovel', 'Shovel', (shovel, .06), kg=5, middle=[0, .06, 0], inertia=[.1, .3, .1], box=[.11, .05, .7], at=[0, .05, 0], eye=[.05, .1, 0])
     item('hand_tools_wheelbarrow', 'Wheelbarrow', (standing,), kg=28, middle=[0, .33, -.7], inertia=[.4, .4, .4], box=[.33, .33, .86], at=[0, .33, -.8], eye=[.3, .66, 0])
+    item('hand_tools_chainsaw', 'Chainsaw', (chainsaw, .10), kg=6, middle=[0, .09, -.1], inertia=[.1, .3, .1], box=[.10, .10, .46], at=[0, .10, 0], eye=[.05, .2, -.1])
     with open(os.path.join(store, 'mod.toml'), 'w') as f: f.write(MOD + items)
 
 if __name__ == '__main__': main(*sys.argv[1:3])

@@ -40,6 +40,10 @@ struct GameBuild {
     // machines
     int pos_slot;                                                 // a machine's position, in its table of methods
     Routine foot, send_back;
+
+    // trees, standing and lying, and the logs they are cut into. Only the chainsaw needs them: when one of these does not match, only that is off
+    uint32_t trees, tree_kinds, tree_limbs, tree_shapes;          // tree_limbs: how the limbs of those that lie hang and break
+    Routine tree_stem, tree_cut, tree_shed, tree_gone, tree_roots, tree_log, tree_crown, tree_free, tree_key, body_middle, body_speed, body_hold, vec_free;
 };
 
 inline const GameBuild kBuilds[] = {
@@ -76,7 +80,22 @@ inline const GameBuild kBuilds[] = {
 
       30,
       { 0xD4E440, "4157415641554154555756534881ec58" },
-      { 0x10BF3A0, "5756534883ec404989ca4189d34c89c3" } },
+      { 0x10BF3A0, "5756534883ec404989ca4189d34c89c3" },
+
+      0x10960, 0x10828, 0x10A90, 0x10AC8,
+      { 0x120BB50, "4157415641554154555756534881ece8" },
+      { 0x121FA50, "4157415641554154555756534881ec78" },
+      { 0x1218980, "5756534883ec30488b81600901004889" },
+      { 0x12202D0, "4154555756534881ece0000000c5f811" },
+      { 0x12132A0, "5756534883ec20448b8ac40200004989" },
+      { 0x1218810, "5756534881ec20010000c5f811b42410" },
+      { 0x1217E60, "4154555756534881ec10010000c5f811" },
+      { 0x122BA40, "5756534883ec30488b81587201004889" },
+      { 0x19E4FE0, "56534883ec38c5f811742420c5fa5905" },
+      { 0x4B5CF0, "534883ec20488b4228488b5038448944" },
+      { 0x4B3AC0, "4883ec48488b4128c4c17a6f08c4c17a" },
+      { 0x4B3BB0, "56534883ec38488b4128488b58388954" },
+      { 0x1CFA970, "e9ab58cdff9090909090909090909090" } },
 };
 
 inline const GameBuild* FindBuild(const char* id) {
