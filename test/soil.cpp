@@ -1,6 +1,7 @@
 // Digging, laying and smoothing: nothing appears, nothing vanishes
 #include "../src/hand/soil.h"
 #include "check.h"
+#include <algorithm>
 #include <cmath>
 #include <map>
 using namespace hand;

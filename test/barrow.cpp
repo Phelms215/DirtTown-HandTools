@@ -1,6 +1,7 @@
 // What a wheelbarrow holds, when concrete sets in it, and what stops it
 #include "../src/hand/barrow.h"
 #include "check.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 using namespace hand;
