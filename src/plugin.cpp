@@ -4,6 +4,8 @@
 #include "shovel.h"
 #include "tools.h"
 #include "wheelbarrow.h"
+#include "off.h"
+#include "game/build.h"
 #include <cstring>
 #include <windows.h>
 
@@ -24,7 +26,7 @@ static void Tick(uintptr_t s) {
     if (!on) return;
     if (ml->Session(nullptr)) {                                    // the players' maps would drift apart
         static bool said = false;
-        if (!said) ml->Log(MOD, "it does nothing in multiplayer");
+        if (!said) { ml->Log(MOD, "it does nothing in multiplayer"); ml->Toast("Hand Tools does nothing in multiplayer"); }
         said = true; site = 0; was = 0;
         store.Close();
         return;
@@ -80,7 +82,7 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID) {
     folder = u;
     for (char& c : folder) if (c == '\\') c = '/';
     ml = api;
-    if (!game::Init(api, MOD, Draw)) return TRUE;
+    if (!game::Init(api, MOD, Draw)) { off::Say(api, MOD, "Hand Tools", FindBuild(api->game_id)); return TRUE; }
     shovel::Join();
     barrows::Join();
     if (!ml->Subscribe(MOD, ML_TICK, (void*)&Tick)) { ml->Log(MOD, "off: the loader does not call it"); return TRUE; }
