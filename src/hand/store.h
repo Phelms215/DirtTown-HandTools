@@ -17,15 +17,16 @@ public:
     std::vector<Kept> Open(const std::string& home, const std::string& map, const std::string& save);
     void Put(const std::vector<Kept>& now);                        // the latest, a few times a second. Written when it is another; a move alone can wait
     void Look(const std::string& save);                            // about once a second: has the game been saved, or into another slot?
+    void Again();                                                  // every few seconds: what could not be written is tried once more
     void Close();
     std::string trouble;                                           // what went wrong last, for the log. "" when nothing did
 private:
     std::string NewFile() const, File() const;
     void Write();
-    std::string home, map, save, stamp;
+    std::string home, map, save, stamp, left;                      // left: the new game's file, until the save has its own
     Book book;
     std::vector<Kept> written;                                     // what the file has as the latest
     int waited = 0;
-    bool open = false;
+    bool open = false, failed = false;
 };
 }

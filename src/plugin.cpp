@@ -55,6 +55,7 @@ static void Tick(uintptr_t s) {
     barrows::Tick(foot, foot ? game::Carried(site) : -1);          // asked again: a tool may have changed it
     if (ticks % 15 == 0) { tools::Unpack(); PutWaiting(); store.Put(barrows::Kept()); }
     if (ticks % 60 == 0 && game::SiteFiles(s, &f, &save, &title)) store.Look(save);
+    if (ticks % 300 == 0) store.Again();
     if (!store.trouble.empty()) {
         ml->Log(MOD, "%s", store.trouble.c_str());
         store.trouble.clear();

@@ -20,6 +20,7 @@ static Kept One(double x, const char* kind, double m3) {
     k.load.kind = KindNamed(kind); k.load.m3 = m3;
     return k;
 }
+static int Holds(const std::vector<Kept>& v) { return v.empty() ? -1 : (int)std::lround(v[0].load.m3 * 100); }
 
 int main() {
     fs::remove_all(ROOT);
@@ -155,6 +156,35 @@ int main() {
         CHECK(t.Open("", "valley.toml", a).empty());
         t.Put({ One(1, "dirt", .06) });
         CHECK(t.trouble.empty());
+    }
+    {   // the disk refuses the first save of a new map: nothing is lost, and no other game gets it
+        const std::string f = home + "/loads/valley.toml", fresh = home + "/loads/new-valley.toml.toml"; const fs::path wall = f + ".new";
+        fs::remove_all(home); Store s; s.Open(home, "valley.toml", ""); s.Put({ One(1, "dirt", .03) }); fs::create_directories(wall); std::ofstream(a) << "game"; s.Look(a); s.Close();
+        CHECK(!fs::exists(f));
+        { Store n; CHECK(Holds(n.Open(home, "valley.toml", "")) == -1); n.Put({ One(1, "dirt", .09) }); n.Close(); }      // another game on that map, never saved
+        { Store o; Saved(b); fs::last_write_time(b, fs::last_write_time(fresh) - std::chrono::hours(1)); CHECK(Holds(o.Open(home, "valley.toml", b)) == -1); o.Close(); }
+        { Store t; CHECK(Holds(t.Open(home, "valley.toml", a)) == 3); t.Close(); }      // the disk still refuses
+        fs::remove(wall); { Store u; CHECK(Holds(u.Open(home, "valley.toml", a)) == 3); u.Close(); }
+        CHECK(fs::exists(f)); { Store v; CHECK(Holds(v.Open(home, "valley.toml", a)) == 3); }
+    }
+    {   // the same when the game saved while it closed, so that the next start has to move it
+        const std::string f = home + "/loads/valley.toml", fresh = home + "/loads/new-valley.toml.toml"; const fs::path wall = f + ".new";
+        fs::remove_all(home); Store s; s.Open(home, "valley.toml", ""); s.Put({ One(1, "dirt", .04) }); s.Close(); fs::last_write_time(fresh, fs::file_time_type::clock::now() - std::chrono::minutes(9)); std::ofstream(a) << "game"; fs::last_write_time(a, fs::file_time_type::clock::now() - std::chrono::minutes(5));
+        fs::create_directories(wall); { Store t; CHECK(Holds(t.Open(home, "valley.toml", a)) == 4); } CHECK(!fs::exists(f));
+        { Store n; n.Open(home, "valley.toml", ""); n.Close(); } fs::remove(wall);
+        Store u; CHECK(Holds(u.Open(home, "valley.toml", a)) == 4); u.Close(); CHECK(fs::exists(f));
+    }
+    {   // what cannot be read stays, with its copies, to be looked at
+        const std::string f = home + "/loads/valley.toml"; fs::remove_all(home); Store s; s.Open(home, "valley.toml", a); s.Put({ One(1, "dirt", .01) }); s.Put({ One(1, "dirt", .02) }); s.Close(); std::string why;
+        SaveSafely(f, "format = 2\n", &why); Store t; CHECK(Holds(t.Open(home, "valley.toml", a)) == -1); t.Close(); std::string text, from;
+        CHECK(LoadSafely(f + ".broken", &text, &from) && text == "format = 2\n" && fs::exists(f + ".broken.1"));
+    }
+    {   // it tries again although nothing changes, says it once, and what the game's save has stays apart from what came after
+        const std::string f = home + "/loads/valley.toml"; const fs::path wall = f + ".new"; fs::remove_all(home); Saved(a); Store s; s.Open(home, "valley.toml", a); s.Put({ One(1, "dirt", .02) });
+        fs::create_directories(wall); Saved(a); s.Look(a); s.Put({ One(1, "dirt", .05) }); CHECK(!s.trouble.empty()); s.trouble.clear(); s.Again(); s.Again(); CHECK(s.trouble.empty());
+        fs::remove(wall); s.Again(); s.Close(); CHECK(!fs::exists(f + ".spare"));
+        Store t; CHECK(Holds(t.Open(home, "valley.toml", a)) == 2); t.Put({ One(1, "dirt", .05) }); fs::create_directories(wall); Saved(b); t.Look(b); t.Close(); fs::remove(wall);      // and into another slot
+        Store u; CHECK(Holds(u.Open(home, "valley.toml", a)) == 2); u.Close(); Store v; CHECK(Holds(v.Open(home, "valley.toml", b)) == 5);
     }
     fs::remove_all(ROOT); return Done();
 }
