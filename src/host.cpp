@@ -1,3 +1,4 @@
+#include "hand/writer.h"
 #include "host.h"
 #include "../third_party/planner/planner.h"
 #include <algorithm>
@@ -12,12 +13,13 @@ namespace host {
 const char* const MOD = "dirttown_hand_tools";
 static const char* const DATA = "hand_tools";                     // the saves keep the name they always had
 const MLApi* ml = nullptr;
-std::string folder;
+std::string folder, home;
 uintptr_t site = 0;
 unsigned ticks = 0;
 double me[3] = {};
-bool work_pressed = false, work_held = false, smooth_held = false;
+bool work_pressed = false, work_held = false, smooth_held = false, typing = false;
 hand::Store store;
+static hand::Writer& writer = *new hand::Writer;                   // files are written on a thread of their own
 
 struct GameLand : hand::Land {
     bool Get(double x, double z, hand::Layer out[4], float* base) override {
@@ -62,7 +64,8 @@ std::vector<hand::Kept> Open(uintptr_t s, const std::string& map, const std::str
     ground.cell = game::CellSize(site);
     if (!(ground.cell > 0)) ground.cell = .25f;
     for (int i = 0; i < hand::KIND_COUNT; i++) ground.number[i] = game::Material(site, hand::KINDS[i].name);
-    const std::string home = save.empty() ? Profile() : S(P(save).parent_path().parent_path() / DATA);
+    home = save.empty() ? Profile() : S(P(save).parent_path().parent_path() / DATA);
+    store.later = [](hand::Store::Job job) { writer.Add(std::move(job)); }; store.wait = [] { writer.Wait(); };
     store.Close();
     if (home.empty()) ml->Log(MOD, "the player's folder was not found: what lies in the wheelbarrows is not saved");
     return store.Open(home, map, save);
@@ -74,7 +77,8 @@ void Keys() {                                                      // always, so
     work_held = ml->KeyHeld(MOD, "work") != 0;
     smooth_held = ml->KeyHeld(MOD, "smooth") != 0;
     const PlannerApi* planner = PlannerBind();                     // its drawing board takes the same keys. Null when it is not installed
-    if ((planner && planner->IsOpen()) || GetTickCount64() - rests < 150) work_pressed = work_held = smooth_held = false;
+    typing = (planner && planner->IsOpen()) || GetTickCount64() - rests < 150;
+    if (typing) work_pressed = work_held = smooth_held = false;
 }
 double Number(const char* setting, double least, double most, double otherwise) {
     char s[64] = "";
@@ -132,7 +136,7 @@ bool TakeUp(const game::Half& half, float kg, const float* toward) {
         const int side = (k % 12 + 1) / 2 * (k % 2 ? 1 : -1);
         const double t = (toward ? *toward : -yaw - PI) + side * PI / 6;
         const double at[3] = { me[0] + std::sin(t) * .6, me[1] + (k < 12 ? .1 : -.4), me[2] + std::cos(t) * .6 };
-        if (!game::AddPiece(site, half, kg, at, 0)) continue;
+        if (!game::AddPiece(site, half, kg, at, 0.f)) continue;
         const size_t last = game::Rocks(site) - 1;
         if (game::LiftThis(site, last, me)) return true;
         game::RemoveRock(site, last);

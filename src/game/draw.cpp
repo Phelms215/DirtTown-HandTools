@@ -17,19 +17,19 @@ struct Item {
     Pose at;
     float tint[3]; int32_t three; uint64_t z0; uint16_t model, range; uint8_t material, z1[3];
     uint8_t z2[26]; uint8_t ff, z3[5];
-    float up[2]; uint8_t own, z4[3]; float one; uint8_t z5[0x30];
+    float up[2]; uint8_t own, z4[3]; float one; uint8_t z5[8]; float through; uint8_t z7[0x24];      // through: the share of its dots that is left out
     float axis[8]; uint8_t z6[0x20];
 };
 #pragma pack(pop)
 static_assert(sizeof(Item) == 0x120 && offsetof(Item, model) == 0x78 && offsetof(Item, ff) == 0x9A);
-static_assert(offsetof(Item, up) == 0xA0 && offsetof(Item, axis) == 0xE0);
+static_assert(offsetof(Item, up) == 0xA0 && offsetof(Item, axis) == 0xE0 && offsetof(Item, through) == 0xB8);
 struct Range { int32_t part; uint8_t material, rest[0x27]; };
 static_assert(sizeof(Range) == 0x2C);
 
 static uintptr_t ModelAt(uintptr_t site, int i) {                  // they sit two to a block in a std::deque
     const uintptr_t d = site + B->models;
-    const int64_t n = int64_t(At<uintptr_t>(d) - At<uintptr_t>(d + 8)) / 0xC0 + i;
-    return At<uintptr_t>(At<uintptr_t>(d + 0x18) + (n >> 1) * 8) + (n & 1) * 0xC0;
+    const int64_t n = int64_t(At<uintptr_t>(d) - At<uintptr_t>(d + 8)) / B->model_size + i;
+    return At<uintptr_t>(At<uintptr_t>(d + 0x18) + (n >> 1) * 8) + (n & 1) * B->model_size;
 }
 static void Append(uintptr_t site, const Item& it) {
     uintptr_t& list = At<uintptr_t>(site + B->items);
@@ -58,6 +58,14 @@ void Draw(uintptr_t site, int model, const Pose& at) {
     const uintptr_t m = ModelAt(site, model), ranges = At<uintptr_t>(m + 0x18);
     const uint64_t n = At<uint64_t>(m + 0x20);
     for (uint64_t i = 0; i < n && i < 64; i++) Append(site, Entry(model, i, At<Range>(ranges + i * sizeof(Range)).material, at));
+}
+size_t Drawn(uintptr_t site) { return B ? (size_t)At<uint64_t>(site + B->items + 8) : 0; }
+void Ghostly(uintptr_t site, size_t from, const float color[3]) {
+    for (size_t i = from, n = Drawn(site); i < n; i++) {
+        Item& it = At<Item>(At<uintptr_t>(site + B->items) + i * sizeof(Item));
+        for (int k = 0; k < 3; k++) it.tint[k] = color[k];
+        it.through = .4f;
+    }
 }
 void Wear(uintptr_t site, size_t rock, int model) {
     if (!B || model < 0 || rock >= Rocks(site)) return;

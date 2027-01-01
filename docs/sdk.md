@@ -47,6 +47,15 @@ centimetre. The model can have any size.
 
 Such an item is an official mod of the game, in `official/<id>/` in a mod folder of its own: the loader does not start the `.dll` of a folder that has `official` in it. One zip can hold both folders. `mod/` here has none by hand: `tools/models.py` writes it.
 
+The player can hold `F` to see a blueprint of a tool and place it, and can put tools away in a list when that is switched on. Both work with yours without any code. `held` is not called while the
+blueprint is up, and `draw` is called once more for it, with `held` 0 and the place where it would lie. In the list your tool is called what its id says: `my_mod.wire_cutters` is "Wire cutters".
+What a tool has in it should go by its id or be kept by your mod, as the piece itself is taken off the map and made again. End the id of something that hangs on a line, the end of a cable or a hose
+that is out, in `_end` or `_out`: then it can only be dropped.
+
+The player can also put your tool on one of the keys 1 to 8, on a hotbar of their own. That needs no code either. A hotbar keeps it by its id, so never change the id. A number at the end, as in `mymod.board.2`, only tells
+pieces of one kind apart: they are one tool on a hotbar. The strip shows the last part of the id as its name, `mymod.pipe_wrench` is "Pipe wrench", and a drawing by the words in it: shovel, saw, hammer, drill, wrench, cutter, cone, sign, lamp,
+reel, wire, hose, pipe, board, bag, paint and some more. Without one of these it shows two letters. When the number is pressed the tool comes as with `TakeUp`, and when it is put away you get `let_go`.
+
 How it sits in the hands is up to two things the game does. It brings the middle between the two `hand` points to where the player's hands are, and
 it keeps the whole of the tool's size clear of the chest. So for a long tool put the hands near its back end: further along it is pushed out ahead,
 and the arms do not reach. `src/shovel.cpp` holds a shovel that way.

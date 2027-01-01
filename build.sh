@@ -8,10 +8,15 @@ cat > "$W/b.bat" <<'B'
 @echo off
 call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 cd /d "%~dp0"
-set FLAGS=/nologo /MP /O2 /MT /EHsc /std:c++20 /utf-8 /W4 /DNDEBUG /DNOMINMAX /DWIN32_LEAN_AND_MEAN /DUNICODE /D_UNICODE /external:W0 /external:I third_party\modloader
+set IMGUI=/external:W0 /external:I third_party\imgui /external:I third_party\modloader /DIMGUI_USER_CONFIG="\"../modloader/imconfig_game.h\""
+set FLAGS=/nologo /MP /O2 /MT /EHsc /std:c++20 /utf-8 /DNDEBUG /DNOMINMAX /DWIN32_LEAN_AND_MEAN /DUNICODE /D_UNICODE %IMGUI%
 mkdir o e
-cl %FLAGS% /Foo\ src\*.cpp src\hand\*.cpp src\game\*.cpp /LD /Fe:dirttown_hand_tools.dll /link /Brepro user32.lib winmm.lib || exit /b 1
-cl %FLAGS% /Isdk /Foe\ sdk\example\example.cpp /LD /Fe:hand_tools_example.dll /link /Brepro user32.lib || exit /b 1
+if not exist ..\dirt_town_hand_tools_imgui\imgui.obj (
+  mkdir ..\dirt_town_hand_tools_imgui 2>nul
+  cl %FLAGS% /W1 /c /Fo..\dirt_town_hand_tools_imgui\ third_party\imgui\imgui.cpp third_party\imgui\imgui_draw.cpp third_party\imgui\imgui_tables.cpp third_party\imgui\imgui_widgets.cpp || exit /b 1
+)
+cl %FLAGS% /W4 /Foo\ src\*.cpp src\hand\*.cpp src\game\*.cpp ..\dirt_town_hand_tools_imgui\*.obj /LD /Fe:dirttown_hand_tools.dll /link /Brepro user32.lib winmm.lib || exit /b 1
+cl %FLAGS% /W4 /Isdk /Foe\ sdk\example\example.cpp /LD /Fe:hand_tools_example.dll /link /Brepro user32.lib || exit /b 1
 B
 sed -i 's/$/\r/' "$W/b.bat"; (cd "$W" && cmd.exe /c b.bat) || { echo "the build failed"; exit 1; }
 rm -rf build; mkdir -p build/dirttown_hand_tools build/hand_tools_example

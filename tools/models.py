@@ -9,7 +9,7 @@ SOIL = dict(
     sand=(.88, .78, .51), gravel=(.56, .56, .55), clay=(.59, .38, .28),
     snow=(.93, .95, .98), duff=(.36, .25, .17), topsoil=(.36, .25, .17), moraine=(.45, .38, .29),
     dirt=(.59, .38, .28), quartz_gravel=(.88, .88, .88), rusty_ore=(.66, .27, .13), rusty_ore_2=(.66, .27, .13),
-    blue_ore_2=(.22, .40, .68), asphalt=(.22, .22, .22), wet_concrete=(.44, .45, .45))
+    blue_ore_2=(.22, .40, .68), gold_ore=(.80, .60, .20), asphalt=(.22, .22, .22), wet_concrete=(.44, .45, .45))
 
 def shovel(p, up=0):
     """Along z, the blade ahead, its middle at 0: 1.42 m from the grip to the point."""

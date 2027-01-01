@@ -216,6 +216,17 @@ static void PutDown() {
     }
     push = {};
 }
+Stowed Stow() {
+    const Barrow* b = push.id ? Get(push.id) : nullptr;
+    if (!b) return Stowed::NONE;
+    if (b->load.m3 > 1e-6) return Stowed::LOADED;
+    const uint32_t id = b->id;
+    game::HoldOn(site, false);
+    NoHandles();
+    std::erase_if(all, [&](const Barrow& o) { return o.id == id; });
+    push = {};
+    return Stowed::DONE;
+}
 static bool Behind(const Barrow& b) {                              // the player stands between its handles or behind them
     const double dx = me[0] - b.at.x, dz = me[2] - b.at.z, s = std::sin(b.yaw), c = std::cos(b.yaw);
     const double along = dx * s + dz * c, across = dx * c - dz * s;

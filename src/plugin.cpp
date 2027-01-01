@@ -2,7 +2,11 @@
 #include "api.h"
 #include "chainsaw.h"
 #include "host.h"
+#include "hotbar.h"
+#include "loads.h"
+#include "placing.h"
 #include "shovel.h"
+#include "stash.h"
 #include "tools.h"
 #include "wheelbarrow.h"
 #include "off.h"
@@ -21,8 +25,13 @@ static void OpenMap(uintptr_t s, const std::string& file, const std::string& sav
     tools::Open();
     shovel::Open();
     chainsaw::Open();
+    loads::Open();
+    placing::Open();
+    stash::Open();
+    hotbar::Open();
     barrows::Open(kept);
     if (!store.trouble.empty()) { ml->Log(MOD, "%s", store.trouble.c_str()); store.trouble.clear(); }
+    if (!store.note.empty()) { ml->Log(MOD, "%s", store.note.c_str()); store.note.clear(); }
 }
 // Up to 0.1.3 our folder was mods/hand_tools. With both in, every key would work twice
 static bool OldOne(const std::filesystem::path& in) {
@@ -50,6 +59,7 @@ static void Tick(uintptr_t s) {
         static bool said = false;
         if (!said) { ml->Log(MOD, "it does nothing in multiplayer"); ml->Toast("Hand Tools does nothing in multiplayer"); }
         said = true; site = 0; was = 0;
+        stash::Close(); hotbar::Close();
         store.Close();
         return;
     }
@@ -60,6 +70,7 @@ static void Tick(uintptr_t s) {
             was = s; file = f; site = 0;
             store.Close();
             barrows::Close();
+            stash::Close(); hotbar::Close();
             if (!f.empty()) OpenMap(s, f, save);
         }
     }
@@ -75,20 +86,23 @@ static void Tick(uintptr_t s) {
     const int carried = foot ? game::Carried(site) : -1;
     tools::Tick(carried);
     chainsaw::Tick();
+    loads::Tick();
     barrows::Tick(foot, foot ? game::Carried(site) : -1);          // asked again: a tool may have changed it
     if (ticks % 15 == 0) { tools::Unpack(); PutWaiting(); store.Put(barrows::Kept()); }
     if (ticks % 60 == 0 && game::SiteFiles(s, &f, &save, &title)) store.Look(save);
-    if (ticks % 300 == 0) store.Again();
+    if (ticks % 60 == 30) store.Again();
     if (!store.trouble.empty()) {
         ml->Log(MOD, "%s", store.trouble.c_str());
         store.trouble.clear();
-        ml->Toast("What lies in the wheelbarrows could not be saved");
+        ml->Toast("What lies in the wheelbarrows and what you put away could not be saved");
     }
 }
+static void Frame(uintptr_t s) { stash::Frame(s); hotbar::Frame(s); }
 static void Draw(uintptr_t s) {
     if (!on || !site || s != site || ticks < SETTLED) return;
     const int carried = game::Carried(site);
     tools::Draw(carried);
+    placing::Draw();
     barrows::Draw(carried);
 }
 
@@ -115,7 +129,9 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID) {
     shovel::Join();
     chainsaw::Join();
     barrows::Join();
-    if (!ml->Subscribe(MOD, ML_TICK, (void*)&Tick)) { ml->Log(MOD, "off: the loader does not call it"); return TRUE; }
+    placing::Join();
+    hotbar::Join();
+    if (!ml->Subscribe(MOD, ML_TICK, (void*)&Tick) || !ml->Subscribe(MOD, ML_FRAME, (void*)&Frame)) { ml->Log(MOD, "off: the loader does not call it"); return TRUE; }
     on = true;
     ml->Log(MOD, "ready");
     return TRUE;

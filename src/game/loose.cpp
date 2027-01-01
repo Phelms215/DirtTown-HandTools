@@ -37,30 +37,31 @@ bool RockAt(uintptr_t site, size_t i, Pose* out) {
     *out = p;
     return std::isfinite(p.at[0]) && std::isfinite(p.at[1]) && std::isfinite(p.at[2]);
 }
+static uintptr_t Arms(uintptr_t site) { return B->arms ? At<uintptr_t>(site + B->arms) : site; }
 int Carried(uintptr_t site) {
-    if (!B) return -1;
-    const int body = At<int>(site + B->carried);
+    if (!B || !Arms(site)) return -1;
+    const int body = At<int>(Arms(site) + B->carried);
     if (body == -1) return -1;
     for (size_t i = 0; i < Rocks(site); i++) if (At<int>(Rock(site, i)) == body) return (int)i;
     return -1;
 }
-Grip& HeldBy(uintptr_t site) { return At<Grip>(site + B->grip); }
+Grip& HeldBy(uintptr_t site) { return At<Grip>(Arms(site) + B->grip); }
 // The game has a list of the carried piece's corners for the arms alone, and keeps the palms off the box they make. It makes a new one
 // each time something is lifted.
 void HandsOnIt(uintptr_t site) {
-    if (!B || !site) return;
-    const uintptr_t list = B->grip + sizeof(Grip);
-    float* c = At<float*>(site + list);
-    const uint64_t n = At<uint64_t>(site + list + 8);
+    if (!B || !site || !Arms(site)) return;
+    const uintptr_t list = Arms(site) + B->grip + sizeof(Grip);
+    float* c = At<float*>(list);
+    const uint64_t n = At<uint64_t>(list + 8);
     if (!c || n > 256) return;
     for (uint64_t i = 0; i < n; i++, c += 4) for (int k = 0; k < 2; k++) c[k] = std::fmin(std::fmax(c[k], -.01f), .01f);
 }
 void HoldOn(uintptr_t site, bool on) {
     constexpr float FAR_OFF = 1.5;
     static float was = 0;
-    if (!B || !site) return;
+    if (!B || !site || !Arms(site)) return;
     float& hold = At<float>(site + B->hold);
-    if (on && At<uint8_t>(site + B->squat) == 1) At<uint8_t>(site + B->squat) = 0;
+    if (uint8_t& squat = At<uint8_t>(Arms(site) + B->squat); on && squat == 1) squat = 0;
     if (on && hold > .01f && hold < FAR_OFF) { was = hold; hold = FAR_OFF; }
     else if (!on && was > 0 && hold == FAR_OFF) hold = was;
 }
@@ -89,6 +90,10 @@ static bool MakeRock(uintptr_t site, uint32_t number, const double* at, const fl
     } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 bool AddPiece(uintptr_t site, const Half& h, float kg, const double at[3], float yaw) {
+    const float turn[4] = { 0, std::sin(yaw / 2), 0, std::cos(yaw / 2) };
+    return AddPiece(site, h, kg, at, turn);
+}
+bool AddPiece(uintptr_t site, const Half& h, float kg, const double at[3], const float turn[4]) {
     if (!B) return false;
     static uint32_t number = FirstNumber();
     const size_t before = Rocks(site);
@@ -107,7 +112,7 @@ bool AddPiece(uintptr_t site, const Half& h, float kg, const double at[3], float
     }
     const Points pts{ &corners[0][0], CORNERS, CORNERS };
     alignas(32) const double p[4] = { at[0], at[1], at[2], at[2] };
-    alignas(16) const float q[4] = { 0, std::sin(yaw / 2), 0, std::cos(yaw / 2) }, half[4] = { h.x, h.y, h.z, h.z };
+    alignas(16) const float q[4] = { turn[0], turn[1], turn[2], turn[3] }, half[4] = { h.x, h.y, h.z, h.z };
 
     // The routine always makes stone. The density is ours for the length of the call, and the rock's own factor keeps the weight
     // right when a save is loaded
@@ -143,10 +148,17 @@ static void Lift(uintptr_t site) {                                 // as the pla
 struct Eyes { uint8_t known; double at[4]; float to[4]; };
 static Eyes See(uintptr_t site) {
     const uintptr_t v = site + B->view;
-    Eyes e; e.known = At<uint8_t>(v); memcpy(e.at, (void*)(v + 8), 32); memcpy(e.to, (void*)(v + 0x28), 16);
+    Eyes e; e.known = At<uint8_t>(v); memcpy(e.at, (void*)(v + B->view_at), 32); memcpy(e.to, (void*)(v + B->view_to), 16);
     return e;
 }
-static void Turn(uintptr_t site, const Eyes& e) { const uintptr_t v = site + B->view; memcpy((void*)(v + 8), e.at, 32); memcpy((void*)(v + 0x28), e.to, 16); At<uint8_t>(v) = e.known; }
+static void Turn(uintptr_t site, const Eyes& e) { const uintptr_t v = site + B->view; memcpy((void*)(v + B->view_at), e.at, 32); memcpy((void*)(v + B->view_to), e.to, 16); At<uint8_t>(v) = e.known; }
+bool Sight(uintptr_t site, double at[3], float way[3]) {
+    if (!B) return false;
+    const Eyes e = See(site);
+    memcpy(at, e.at, 24); memcpy(way, e.to, 12);
+    const float l = way[0] * way[0] + way[1] * way[1] + way[2] * way[2];
+    return e.known && std::isfinite(at[0] + at[1] + at[2]) && std::fabs(l - 1) < .05f;
+}
 static bool Toward(uintptr_t site, size_t i, const double me[3], Eyes* e) {
     Pose p;
     if (!RockAt(site, i, &p)) return false;
@@ -252,6 +264,17 @@ static bool Stuck(uintptr_t site, uintptr_t rock, const Pose* at, float* newtons
     } __except (EXCEPTION_EXECUTE_HANDLER) { return true; }
 }
 bool HookStuck() { return ml->HookCall(mod, B->stuck.site, B->stuck.target, (void*)&Stuck, (void**)&orig_stuck) != 0; }
+
+// ---- the key that drops what is carried
+static uint8_t (*orig_put_down)(uintptr_t);
+static bool (*wait)(uintptr_t);
+static bool Waits(uintptr_t site) { __try { return wait && wait(site); } __except (EXCEPTION_EXECUTE_HANDLER) { wait = nullptr; return false; } }
+static uint8_t PuttingDown(uintptr_t site) { return Waits(site) ? 1 : orig_put_down(site); }
+bool HookPutDown() { return Matches(ml->game, B->put_down_fn) && ml->HookCall(mod, B->put_down.site, B->put_down.target, (void*)&PuttingDown, (void**)&orig_put_down) != 0; }
+bool WhenPutDown(bool (*f)(uintptr_t)) { wait = f; return orig_put_down != nullptr; }
+void PutDown(uintptr_t site) {
+    __try { if (orig_put_down) orig_put_down(site); } __except (EXCEPTION_EXECUTE_HANDLER) { ml->Log(mod, "putting down failed"); }
+}
 
 // ---- the game's prompt: "pick up the rock"
 struct Called { Half half; char word[5]; };

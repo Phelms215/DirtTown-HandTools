@@ -5,6 +5,7 @@
 //   loose.cpp     things one lifts, drops and hauls
 //   trees.cpp     trees and logs
 //   machines.cpp  what stands on the site
+//   belt.cpp      the strip at the foot of the screen, and the keys 1 to 8
 #pragma once
 #include "../../third_party/modloader/modloader.h"
 #include <cstddef>
@@ -27,6 +28,8 @@ void Face(uintptr_t site, float heading);                          // turns the 
 // ---- models
 int LoadModel(uintptr_t site, const char* path);                   // -1: it did not load. The game keeps one for each path
 void Draw(uintptr_t site, int model, const Pose& at);              // only from on_draw
+size_t Drawn(uintptr_t site);                                      // how much is in the picture so far
+void Ghostly(uintptr_t site, size_t from, const float color[3]);   // all that came in since then shines in this color, and one sees through it
 void Wear(uintptr_t site, size_t rock, int model);                 // only from on_draw: a rock looks like this 1 x 1 x 1 model, stretched to its size
 
 // ---- the ground: cells with four layers each, from the bottom up
@@ -42,6 +45,7 @@ int Material(uintptr_t site, const char* name);                    // its number
 struct Half { float x, y, z; };
 struct Grip { float turn[4], hand[2][4], palm[2][4]; };            // how the piece in the arms is held, in its own frame
 bool AddPiece(uintptr_t site, const Half& half, float kg, const double at[3], float yaw);
+bool AddPiece(uintptr_t site, const Half& half, float kg, const double at[3], const float turn[4]);      // turn: x, y, z, w
 bool IsPiece(uintptr_t site, size_t i, const Half& half);
 void Pieces(uintptr_t site, std::vector<size_t>* out);              // all that are ours or another tool's: a handful among ten thousand rocks
 void CallPiece(const Half& half, const char* four_letters);        // what the game's prompt says in place of "rock"
@@ -55,6 +59,9 @@ const char* WhyNoLift(uintptr_t site);                             // why nothin
 void Stands(const double me[3]);                                   // where the player is, every tick: a tool within an arm's length and a bow is in reach
 Grip& HeldBy(uintptr_t site);
 void HandsOnIt(uintptr_t site);                                    // the hands go to the points of the grip, not to the outside of the piece's box
+bool WhenPutDown(bool (*wait)(uintptr_t site));                    // asked when the game is about to drop what is carried. true: not now. false: this version does not ask
+void PutDown(uintptr_t site);                                      // what the game does then
+bool Sight(uintptr_t site, double at[3], float way[3]);            // where the eyes are, and where they look. false: the game does not know yet
 void HoldOn(uintptr_t site, bool on);                              // on: the piece just lifted stays in the hands when one walks off at once, or when something keeps it off them
 
 // ---- trees and logs. A felled tree without its limbs is a log, and each piece of it is one of its own: the game weighs, moves and saves them
@@ -84,6 +91,19 @@ bool Lies(uintptr_t site, size_t i, Pose* at, double middle[3]);   // middle: of
 bool Hold(uintptr_t site, size_t i, bool on);                      // on: nothing moves it, until this is off again
 bool Swing(uintptr_t site, size_t i, const double speed[3], const double spin[3]);
 bool ClearTree(uintptr_t site, size_t i);                          // it goes to splinters. The others may get other numbers
+
+// ---- the strip at the foot of the screen. The game's tools have its own numbers, 0 for empty hands up to 9
+constexpr int STRIP = 8;
+struct Strip { struct Place { int tool = -1; const char* name = nullptr; } at[STRIP]; int in_hand = -1; };      // tool: -1 is none of the game's. name: what is written beside it while it is in hand
+struct StripUse {
+    int (*key)(uintptr_t site, int tool, int key);                 // one was pressed on foot, 1 to 8, which has this tool in the game. What comes: a tool, or -1 for nothing
+    bool (*show)(Strip* out);                                      // false: as the game has it
+    void (*icon)(void* list, int place, float x, float y, float size, uint32_t color, float line);      // for what is none of the game's. Its middle. list: an ImDrawList
+};
+bool UseStrip(const StripUse& use);                                // false: this version of the game does not let us
+int ToolOf(uintptr_t site);                                        // the game's tool in hand
+void TakeTool(uintptr_t site, int tool);                           // as its key does it
+void ToolIcon(void* list, int tool, float x, float y, float size, uint32_t color, float line);      // the game's drawing of one
 
 // ---- machines
 size_t Machines(uintptr_t site);

@@ -38,4 +38,6 @@ bool Knows(int kind);                                              // this can l
 const Barrow* Over(double x, double z);                            // the one that stands there
 uint32_t Add(const double at[3], double yaw, const hand::Load& load);
 bool Remove(uint32_t id);
+enum class Stowed { NONE, LOADED, DONE };                          // the player has no handles in hand; there is something in it; it is gone
+Stowed Stow();                                                     // the one that is pushed just now
 }

@@ -1,5 +1,9 @@
 #include "tools.h"
 #include "hand/check.h"
+#include "hand/names.h"
+#include "hotbar.h"
+#include "placing.h"
+#include "stash.h"
 #include "wheelbarrow.h"
 #include <algorithm>
 #include <cmath>
@@ -44,6 +48,8 @@ void Open() {
     }
 }
 const char* Held() { return in_hands ? in_hands->id.c_str() : ""; }
+bool Knows(const std::string& id) { return std::any_of(all.begin(), all.end(), [&](const Tool& t) { return t.id == id; }); }
+bool KnowsKind(const std::string& kind) { return std::any_of(all.begin(), all.end(), [&](const Tool& t) { return hand::KindOf(t.id) == kind; }); }
 bool TakeUp(const char* id) {
     for (const Tool& t : all) if (id && t.id == id) return host::TakeUp(Size(t.t.half), t.t.kg, nullptr);
     return false;
@@ -75,11 +81,14 @@ void Tick(int carried) {
         if (t.t.let_go && !t.off && !Guard(f)) Off(t, "let_go");
     }
     in_hands = now;
-    if (!now) return;
+    const Carried it = now ? Carried{ now->id.c_str(), Size(now->t.half), now->t.kg } : Carried{};
+    const bool aims = placing::Tick(carried, now ? &it : nullptr);
+    if (!hotbar::Tick(carried, now ? &it : nullptr, aims) && !aims) stash::Tick(carried, now ? &it : nullptr);
+    if (!now || game::Carried(site) != carried) return;            // it was put down or away just now
     game::Grip& grip = game::HeldBy(site);
     memcpy(&grip, &now->t.grip, sizeof grip);
     game::HandsOnIt(site);
-    if (!now->t.held || now->off) return;
+    if (!now->t.held || now->off || aims) return;                  // where it goes is all there is to say just now
     float heading, yaw, look = 0;
     if (game::Look(site, &heading, &yaw, &look)) Turn(now->t, heading, yaw);
     HandGrip mine = now->t.grip;
@@ -109,6 +118,19 @@ void Draw(int carried) {
         }
 }
 
+void DrawThere(const char* id, const Pose& p, bool fits) {
+    static const float BLUE[3] = { .5f, 1.6f, 3.6f }, RED[3] = { 3.6f, .5f, .4f };
+    for (Tool& t : all) {
+        if (t.id != id) continue;
+        const size_t from = game::Drawn(site);
+        const HandPose at = ToSdk(p);
+        auto f = [&] { t.t.draw(site, &at, 0); };
+        if (t.t.draw && !t.off) { if (!Guard(f)) Off(t, "draw"); }
+        else game::Draw(site, t.model, p);
+        game::Ghostly(site, from, fits ? BLUE : RED);
+        return;
+    }
+}
 void Unpack() {
     static uintptr_t was = 0;                                      // the one that is watched, and where it was the last time
     static double p0[3];

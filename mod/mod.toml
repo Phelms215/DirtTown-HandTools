@@ -1,9 +1,9 @@
 name = "Hand Tools"
-version = "0.2.0"
+version = "0.2.1"
 author = "Phelms215"
 description = "A shovel that digs the real ground, a wheelbarrow to move it in, and a chainsaw for logs, trees and brush. Other mods can add hand tools of their own."
 loader = "4.0"
-events = ["tick"]
+events = ["tick", "frame"]
 
 [[setting]]
 name = "work"
@@ -14,6 +14,36 @@ help = "With a shovel: dig, and throw what is on it. At a wheelbarrow: take its 
 name = "smooth"
 default = "R"
 help = "With an empty shovel: hold to smooth the ground in front of you. With a chainsaw: start it, and switch it off."
+
+[[setting]]
+name = "place it"
+default = "F"
+help = "With a tool in your hands: hold it and a blueprint shows where the tool goes. Let go and it is put down there. A tap drops the tool as ever. R turns it. With another key than F a tap does nothing."
+
+[[setting]]
+name = "place by"
+default = "hold"
+help = "hold: hold the key for the blueprint, let go to put the tool down. double tap: two quick taps bring the blueprint, one more puts the tool down."
+
+[[setting]]
+name = "store tools"
+default = "no"
+help = "yes: you can put any hand tool away on yourself and take it out of a list again. What you put away comes along to every map."
+
+[[setting]]
+name = "tool list"
+default = "`"
+help = "With store tools on. A tool in your hands: tap to put it away. Empty hands: tap for the list. Hold it for the list at any time."
+
+[[setting]]
+name = "hotbar menu"
+default = "Ctrl+`"
+help = "On foot: hotbars of your own. Choose what the keys 1 to 8 bring to hand, the game's things and hand tools you have on you, and save it under a name."
+
+[[setting]]
+name = "next hotbar"
+default = "Shift+`"
+help = "On foot: goes to your next hotbar. After the last one come the game's own keys 1 to 8."
 
 [[setting]]
 name = "minutes until concrete sets"
@@ -29,3 +59,13 @@ help = "How loud its engine is, 0 to 100. The game's own volume counts as well."
 name = "chainsaw speed"
 default = "100"
 help = "How fast it gets through a trunk, in percent. 200 is twice as fast."
+
+[[setting]]
+name = "set the load down"
+default = "G"
+help = "In the seat, with a load on the forks: set it down. It stays put and lets the forks out."
+
+[[setting]]
+name = "forks hold their load"
+default = "yes"
+help = "Forks of a loader, a telehandler or an excavator hold what they are driven under, and it weighs nothing meanwhile. no: they lift it as the game does."

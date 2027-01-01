@@ -11,10 +11,12 @@ namespace host {
 extern const char* const MOD;
 extern const MLApi* ml;
 extern std::string folder;                                         // the mod's own, with a slash at its end
+extern std::string home;                                           // where our files are in the player's profile. "": not found
 extern uintptr_t site;                                             // 0 while no map is open
 extern unsigned ticks;                                             // since the map was opened, 60 a second
 extern double me[3];
 extern bool work_pressed, work_held, smooth_held;                  // the keys, asked once a tick
+extern bool typing;                                                // a window of ours has the keyboard
 extern hand::Land& land;                                           // the ground of the open map
 extern hand::Store store;
 

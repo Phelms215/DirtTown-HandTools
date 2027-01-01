@@ -11,7 +11,7 @@ struct Kind { const char *name, *title; bool soft; };             // soft: a sho
 constexpr Kind KINDS[] = {
     { "sand", "Sand", true }, { "gravel", "Gravel", true }, { "clay", "Clay", true }, { "snow", "Snow", true },
     { "duff", "Forest floor", true }, { "topsoil", "Topsoil", true }, { "moraine", "Moraine", true }, { "dirt", "Dirt", true },
-    { "quartz_gravel", "Quartz gravel", true }, { "rusty_ore", "Ore", true }, { "rusty_ore_2", "Ore", true }, { "blue_ore_2", "Blue ore", true },
+    { "quartz_gravel", "Quartz gravel", true }, { "rusty_ore", "Ore", true }, { "rusty_ore_2", "Ore", true }, { "blue_ore_2", "Blue ore", true }, { "gold_ore", "Gold ore", true },
     { "asphalt", "Asphalt", false }, { "wet_concrete", "Wet concrete", false } };
 constexpr int KIND_COUNT = sizeof KINDS / sizeof *KINDS, WET_CONCRETE = KIND_COUNT - 1;
 int KindNamed(const std::string& name);                            // -1: none of these
